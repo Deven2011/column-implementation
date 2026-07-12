@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Excel Column Reorder</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      background: #f5f7fb;
+      color: #1f2937;
+      font-family: Arial, sans-serif;
+    }
+
+    main {
+      width: min(94vw, 920px);
+      padding: 28px;
+      background: #ffffff;
+      border: 1px solid #d8dee9;
+      border-radius: 8px;
+      box-shadow: 0 16px 40px rgba(31, 41, 55, 0.08);
+    }
+
+    h1 {
+      margin: 0 0 8px;
+      font-size: 28px;
+    }
+
+    p {
+      margin: 0 0 24px;
+      color: #5b6472;
+      line-height: 1.5;
+    }
+
+    label {
+      display: block;
+      margin-bottom: 8px;
+      font-weight: 700;
+    }
+
+    input {
+      width: 100%;
+      margin-bottom: 18px;
+      padding: 11px 12px;
+      border: 1px solid #b8c0cc;
+      border-radius: 6px;
+      font: inherit;
+    }
+
+    input[type="file"] {
+      padding: 9px;
+      background: #fbfcfe;
+    }
+
+    .header-section {
+      display: none;
+      margin: -4px 0 18px;
+    }
+
+    .header-section.visible {
+      display: block;
+    }
+
+    .header-section p {
+      margin: 0 0 10px;
+      color: #5b6472;
+      font-size: 14px;
+    }
+
+    .header-list {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+    }
+
+    .header-chip {
+      padding: 7px 10px;
+      border: 1px solid #b8c0cc;
+      border-radius: 999px;
+      background: #eef4ff;
+      color: #1f2937;
+      cursor: pointer;
+      font: inherit;
+      font-size: 14px;
+      transition: opacity 0.2s ease, background-color 0.2s ease;
+    }
+
+    .header-chip.used {
+      background: #f3f4f6;
+      opacity: 0.35;
+      text-decoration: line-through;
+    }
+
+    .actions {
+      display: grid;
+      gap: 10px;
+    }
+
+    #submitButton,
+    #downloadButton {
+      width: 100%;
+      padding: 12px 16px;
+      border: 0;
+      border-radius: 6px;
+      background: #2563eb;
+      color: #ffffff;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    #downloadButton {
+      display: none;
+      background: #0f766e;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    #downloadButton.visible {
+      display: block;
+    }
+
+    #submitButton:disabled {
+      cursor: wait;
+      opacity: 0.72;
+    }
+
+    #message {
+      min-height: 22px;
+      margin-top: 16px;
+      color: #b42318;
+      white-space: pre-line;
+    }
+
+    #message.success {
+      color: #0f766e;
+    }
+
+    .preview-section {
+      display: none;
+      margin-top: 22px;
+    }
+
+    .preview-section.visible {
+      display: block;
+    }
+
+    .preview-section h2 {
+      margin: 0 0 12px;
+      font-size: 22px;
+    }
+
+    .table-wrap {
+      max-height: 360px;
+      overflow: auto;
+      border: 1px solid #d8dee9;
+      border-radius: 8px;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #e5e7eb;
+      text-align: left;
+      white-space: nowrap;
+    }
+
+    th {
+      position: sticky;
+      top: 0;
+      background: #eef4ff;
+      font-weight: 700;
+    }
+
+    tr:last-child td {
+      border-bottom: 0;
+    }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Reorder Excel Columns</h1>
+    <p>Upload an .xlsx file, choose the columns you want in the new order, preview the result, and download it if needed.</p>
+
+    <form id="uploadForm">
+      <label for="excelFile">Excel file</label>
+      <input id="excelFile" name="excelFile" type="file" accept=".xlsx" required>
+
+      <section id="headerSection" class="header-section" aria-live="polite">
+        <label>Original Excel columns</label>
+        <p>Click a column name to include it in the output. Columns you do not choose will be left out.</p>
+        <div id="headerList" class="header-list"></div>
+      </section>
+
+      <label for="columnOrder">Column order</label>
+      <input
+        id="columnOrder"
+        name="columnOrder"
+        type="text"
+        placeholder="Choose a file to see its column names"
+        required
+      >
+
+      <div class="actions">
+        <button id="submitButton" type="submit">Preview Reordered Table</button>
+        <a id="downloadButton" href="#" download="reordered.xlsx">Download Reordered Excel</a>
+      </div>
+    </form>
+
+    <div id="message" role="status" aria-live="polite"></div>
+
+    <section id="previewSection" class="preview-section">
+      <h2>Preview</h2>
+      <div class="table-wrap">
+        <table id="previewTable"></table>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    const form = document.getElementById('uploadForm');
+    const fileInput = document.getElementById('excelFile');
+    const columnOrderInput = document.getElementById('columnOrder');
+    const button = document.getElementById('submitButton');
+    const message = document.getElementById('message');
+    const headerSection = document.getElementById('headerSection');
+    const headerList = document.getElementById('headerList');
+    const previewSection = document.getElementById('previewSection');
+    const previewTable = document.getElementById('previewTable');
+    const downloadButton = document.getElementById('downloadButton');
+
+    let excelHeaders = [];
+
+    fileInput.addEventListener('change', async () => {
+      excelHeaders = [];
+      columnOrderInput.value = '';
+      headerList.innerHTML = '';
+      headerSection.classList.remove('visible');
+      clearPreview();
+      message.textContent = '';
+      message.classList.remove('success');
+
+      if (!fileInput.files.length) {
+        columnOrderInput.placeholder = 'Choose a file to see its column names';
+        return;
+      }
+
+      columnOrderInput.placeholder = 'Loading column names...';
+
+      try {
+        const formData = new FormData();
+        formData.append('excelFile', fileInput.files[0]);
+
+        const response = await fetch('/headers', {
+          method: 'POST',
+          body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+          message.textContent = data.error || 'Could not read column names from this file.';
+          columnOrderInput.placeholder = 'Type the exact column names, separated by commas';
+          return;
+        }
+
+        excelHeaders = data.headers;
+        columnOrderInput.placeholder = excelHeaders.join(', ');
+        renderHeaderChips();
+      } catch (error) {
+        message.textContent = 'Could not read column names. Please check that the server is running.';
+        columnOrderInput.placeholder = 'Type the exact column names, separated by commas';
+      }
+    });
+
+    columnOrderInput.addEventListener('input', updateUsedHeaderChips);
+
+    function renderHeaderChips() {
+      headerList.innerHTML = '';
+
+      const sortedHeaders = [...excelHeaders].sort((firstHeader, secondHeader) =>
+        firstHeader.localeCompare(secondHeader, undefined, { sensitivity: 'base' })
+      );
+
+      sortedHeaders.forEach((header) => {
+        const chip = document.createElement('button');
+        chip.type = 'button';
+        chip.className = 'header-chip';
+        chip.textContent = header;
+        chip.addEventListener('click', () => addHeaderToOrder(header));
+        headerList.appendChild(chip);
+      });
+
+      headerSection.classList.add('visible');
+      updateUsedHeaderChips();
+    }
+
+    function addHeaderToOrder(header) {
+      const selectedHeaders = getSelectedHeaders();
+
+      if (!selectedHeaders.includes(header)) {
+        selectedHeaders.push(header);
+        columnOrderInput.value = selectedHeaders.join(', ');
+        updateUsedHeaderChips();
+      }
+    }
+
+    function updateUsedHeaderChips() {
+      const selectedHeaders = getSelectedHeaders();
+
+      Array.from(headerList.children).forEach((chip) => {
+        chip.classList.toggle('used', selectedHeaders.includes(chip.textContent));
+      });
+    }
+
+    function getSelectedHeaders() {
+      return columnOrderInput.value
+        .split(',')
+        .map((header) => header.trim())
+        .filter(Boolean);
+    }
+
+    form.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      message.textContent = '';
+      message.classList.remove('success');
+      button.disabled = true;
+      button.textContent = 'Processing...';
+      clearPreview();
+
+      try {
+        const response = await fetch('/upload', {
+          method: 'POST',
+          body: new FormData(form)
+        });
+
+        if (!response.ok) {
+          message.textContent = await response.text();
+          message.classList.remove('success');
+          return;
+        }
+
+        const data = await response.json();
+        renderPreviewTable(data.headers, data.rows);
+        downloadButton.href = data.downloadUrl;
+        downloadButton.classList.add('visible');
+        message.textContent = `Preview ready. Showing ${data.rows.length} row${data.rows.length === 1 ? '' : 's'}.`;
+        message.classList.add('success');
+      } catch (error) {
+        message.textContent = 'Upload failed. Please check that the server is running and try again.';
+        message.classList.remove('success');
+      } finally {
+        button.disabled = false;
+        button.textContent = 'Preview Reordered Table';
+      }
+    });
+
+    function renderPreviewTable(headers, rows) {
+      previewTable.innerHTML = '';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+
+      headers.forEach((header) => {
+        const th = document.createElement('th');
+        th.textContent = header;
+        headerRow.appendChild(th);
+      });
+
+      thead.appendChild(headerRow);
+      previewTable.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+
+      rows.forEach((row) => {
+        const tr = document.createElement('tr');
+
+        headers.forEach((header) => {
+          const td = document.createElement('td');
+          td.textContent = row[header] ?? '';
+          tr.appendChild(td);
+        });
+
+        tbody.appendChild(tr);
+      });
+
+      previewTable.appendChild(tbody);
+      previewSection.classList.add('visible');
+    }
+
+    function clearPreview() {
+      previewTable.innerHTML = '';
+      previewSection.classList.remove('visible');
+      downloadButton.href = '#';
+      downloadButton.classList.remove('visible');
+    }
+  </script>
+</body>
+</html>

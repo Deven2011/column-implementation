@@ -1,0 +1,240 @@
+const fs = require('fs');
+const path = require('path');
+const crypto = require('crypto');
+const express = require('express');
+const multer = require('multer');
+const XLSX = require('xlsx');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+const MAX_UPLOAD_SIZE_BYTES = 5 * 1024 * 1024;
+
+const uploadDir = path.join(__dirname, 'uploads');
+fs.mkdirSync(uploadDir, { recursive: true });
+
+const upload = multer({
+  dest: uploadDir,
+  limits: {
+    fileSize: MAX_UPLOAD_SIZE_BYTES
+  },
+  fileFilter: (req, file, cb) => {
+    if (path.extname(file.originalname).toLowerCase() !== '.xlsx') {
+      return cb(new Error('Only .xlsx Excel files are allowed.'));
+    }
+
+    cb(null, true);
+  }
+});
+
+app.use(express.static(path.join(__dirname, 'public')));
+
+app.get('/', (req, res) => {
+  res.sendFile(path.join(__dirname, 'public', 'index.html'));
+});
+
+app.post('/headers', upload.single('excelFile'), async (req, res) => {
+  try {
+    if (!req.file) {
+      return res.status(400).json({ error: 'Please choose an .xlsx file first.' });
+    }
+
+    const workbook = XLSX.readFile(req.file.path);
+    const firstSheetName = workbook.SheetNames[0];
+
+    if (!firstSheetName) {
+      return res.status(400).json({ error: 'The workbook does not contain any sheets.' });
+    }
+
+    const worksheet = workbook.Sheets[firstSheetName];
+    const headers = getTrimmedHeaders(worksheet);
+
+    if (headers.length === 0) {
+      return res.status(400).json({ error: 'The first sheet does not contain readable column headers.' });
+    }
+
+    const duplicateHeaders = findDuplicates(headers);
+
+    if (duplicateHeaders.length > 0) {
+      return res.status(400).json({
+        error: `Duplicate column headers found after trimming spaces: ${duplicateHeaders.join(', ')}`
+      });
+    }
+
+    res.json({ headers });
+  } catch (error) {
+    res.status(400).json({ error: error.message || 'Could not read headers from the Excel file.' });
+  } finally {
+    cleanupFile(req.file && req.file.path);
+  }
+});
+
+app.post('/upload', upload.single('excelFile'), async (req, res) => {
+  let outputPath;
+
+  try {
+    if (!req.file) {
+      return res.status(400).send('Please upload an .xlsx file.');
+    }
+
+    const columnOrderText = req.body.columnOrder || '';
+    const columnOrder = columnOrderText
+      .split(',')
+      .map((header) => header.trim())
+      .filter(Boolean);
+
+    if (columnOrder.length === 0) {
+      return res.status(400).send('Please enter at least one column header in the desired order.');
+    }
+
+    const duplicateSelectedHeaders = findDuplicates(columnOrder);
+
+    if (duplicateSelectedHeaders.length > 0) {
+      return res.status(400).send(`Duplicate column headers in your order: ${duplicateSelectedHeaders.join(', ')}`);
+    }
+
+    const workbook = XLSX.readFile(req.file.path);
+    const firstSheetName = workbook.SheetNames[0];
+
+    if (!firstSheetName) {
+      return res.status(400).send('The workbook does not contain any sheets.');
+    }
+
+    const worksheet = workbook.Sheets[firstSheetName];
+    const existingHeaders = getTrimmedHeaders(worksheet);
+
+    if (existingHeaders.length === 0) {
+      return res.status(400).send('The first sheet does not contain readable column headers.');
+    }
+
+    const duplicateHeaders = findDuplicates(existingHeaders);
+
+    if (duplicateHeaders.length > 0) {
+      return res.status(400).send(`Duplicate column headers found after trimming spaces: ${duplicateHeaders.join(', ')}`);
+    }
+
+    const missingHeaders = columnOrder.filter((header) => !existingHeaders.includes(header));
+
+    if (missingHeaders.length > 0) {
+      return res.status(400).send(`Headers not found in the sheet: ${missingHeaders.join(', ')}`);
+    }
+
+    // Use the trimmed first-row headers from above, then start reading data at
+    // row 2. This keeps "mother " in Excel and "mother" in the input matching.
+    const rows = XLSX.utils.sheet_to_json(worksheet, {
+      header: existingHeaders,
+      range: 1,
+      defval: ''
+    });
+
+    if (rows.length === 0) {
+      return res.status(400).send('The first sheet is empty or only contains headers.');
+    }
+
+    // Rebuild every row in the user's requested order. JavaScript keeps object
+    // insertion order for normal string keys, and json_to_sheet uses that order.
+    const reorderedRows = rows.map((row) => {
+      const reorderedRow = {};
+
+      columnOrder.forEach((header) => {
+        reorderedRow[header] = row[header];
+      });
+
+      return reorderedRow;
+    });
+
+    const reorderedSheet = XLSX.utils.json_to_sheet(reorderedRows, { header: columnOrder });
+    const reorderedWorkbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(reorderedWorkbook, reorderedSheet, firstSheetName);
+
+    outputPath = path.join(uploadDir, `reordered-${Date.now()}.xlsx`);
+    XLSX.writeFile(reorderedWorkbook, outputPath);
+
+    const downloadName = `${Date.now()}-${crypto.randomBytes(8).toString('hex')}.xlsx`;
+    const downloadPath = path.join(uploadDir, downloadName);
+
+    fs.renameSync(outputPath, downloadPath);
+    outputPath = downloadPath;
+
+    cleanupFile(req.file && req.file.path);
+
+    // If the user previews but never downloads, remove the generated file later.
+    setTimeout(() => cleanupFile(downloadPath), 10 * 60 * 1000);
+
+    res.json({
+      headers: columnOrder,
+      rows: reorderedRows,
+      downloadUrl: `/download/${downloadName}`
+    });
+  } catch (error) {
+    cleanupFile(req.file && req.file.path);
+    cleanupFile(outputPath);
+
+    res.status(400).send(error.message || 'Something went wrong while processing the Excel file.');
+  }
+});
+
+app.get('/download/:fileName', (req, res) => {
+  const fileName = path.basename(req.params.fileName);
+  const filePath = path.join(uploadDir, fileName);
+
+  if (!fileName.endsWith('.xlsx') || !fs.existsSync(filePath)) {
+    return res.status(404).send('The reordered file is no longer available. Please upload the Excel file again.');
+  }
+
+  res.download(filePath, 'reordered.xlsx', (downloadError) => {
+    cleanupFile(filePath);
+
+    if (downloadError && !res.headersSent) {
+      res.status(500).send('Could not download the reordered file.');
+    }
+  });
+});
+
+app.use((error, req, res, next) => {
+  cleanupFile(req.file && req.file.path);
+
+  if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
+    return res.status(400).send('The uploaded file is too large. Please upload an .xlsx file under 5 MB.');
+  }
+
+  if (error instanceof multer.MulterError || error.message) {
+    return res.status(400).send(error.message);
+  }
+
+  next(error);
+});
+
+function cleanupFile(filePath) {
+  if (filePath) {
+    fs.unlink(filePath, () => {});
+  }
+}
+
+function getTrimmedHeaders(worksheet) {
+  // header: 1 gives us an array of rows instead of objects. The first row
+  // is the header row that users need to type in the column order field.
+  const rows = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false });
+
+  return (rows[0] || [])
+    .map((header) => String(header).trim())
+    .filter(Boolean);
+}
+
+function findDuplicates(values) {
+  const seen = new Set();
+  const duplicates = new Set();
+
+  values.forEach((value) => {
+    if (seen.has(value)) {
+      duplicates.add(value);
+    }
+
+    seen.add(value);
+  });
+
+  return Array.from(duplicates);
+}
+
+app.listen(PORT, () => {
+  console.log(`Server running at http://localhost:${PORT}`);
+});

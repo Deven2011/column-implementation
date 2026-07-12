@@ -1,0 +1,14 @@
+{
+  "name": "column-reorder-xlsx",
+  "version": "1.0.0",
+  "description": "Upload an Excel file and download it with columns reordered.",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.3",
+    "multer": "^2.2.0",
+    "xlsx": "^0.18.5"
+  }
+}
