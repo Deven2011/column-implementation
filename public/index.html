@@ -20,7 +20,7 @@
     }
 
     main {
-      width: min(94vw, 920px);
+      width: min(94vw, 1120px);
       padding: 28px;
       background: #ffffff;
       border: 1px solid #d8dee9;
@@ -39,13 +39,45 @@
       line-height: 1.5;
     }
 
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin: 22px 0;
+      border-bottom: 1px solid #d8dee9;
+    }
+
+    .tab-button {
+      padding: 10px 14px;
+      border: 0;
+      border-bottom: 3px solid transparent;
+      background: transparent;
+      color: #5b6472;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .tab-button.active {
+      border-bottom-color: #2563eb;
+      color: #1f2937;
+    }
+
+    .workflow {
+      display: none;
+    }
+
+    .workflow.active {
+      display: block;
+    }
+
     label {
       display: block;
       margin-bottom: 8px;
       font-weight: 700;
     }
 
-    input {
+    input,
+    select {
       width: 100%;
       margin-bottom: 18px;
       padding: 11px 12px;
@@ -104,7 +136,9 @@
     }
 
     #submitButton,
-    #downloadButton {
+    #downloadButton,
+    #compareButton,
+    #compareDownloadButton {
       width: 100%;
       padding: 12px 16px;
       border: 0;
@@ -127,19 +161,33 @@
       display: block;
     }
 
-    #submitButton:disabled {
+    #compareDownloadButton {
+      display: none;
+      background: #0f766e;
+      text-align: center;
+      text-decoration: none;
+    }
+
+    #compareDownloadButton.visible {
+      display: block;
+    }
+
+    #submitButton:disabled,
+    #compareButton:disabled {
       cursor: wait;
       opacity: 0.72;
     }
 
-    #message {
+    #message,
+    #compareMessage {
       min-height: 22px;
       margin-top: 16px;
       color: #b42318;
       white-space: pre-line;
     }
 
-    #message.success {
+    #message.success,
+    #compareMessage.success {
       color: #0f766e;
     }
 
@@ -188,51 +236,247 @@
     tr:last-child td {
       border-bottom: 0;
     }
+
+    .compare-workbooks {
+      display: grid;
+      gap: 14px;
+      margin-bottom: 18px;
+    }
+
+    .selected-files {
+      display: grid;
+      gap: 8px;
+      margin: -8px 0 18px;
+    }
+
+    .selected-file {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      padding: 9px 10px;
+      border: 1px solid #d8dee9;
+      border-radius: 6px;
+      background: #fbfcfe;
+    }
+
+    .remove-file {
+      flex: 0 0 auto;
+      width: auto;
+      margin: 0;
+      padding: 6px 10px;
+      border: 1px solid #b8c0cc;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #b42318;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
+    .workbook-panel {
+      border: 1px solid #d8dee9;
+      border-radius: 8px;
+      padding: 14px;
+      background: #fbfcfe;
+    }
+
+    .workbook-panel h3 {
+      margin: 0 0 12px;
+      font-size: 16px;
+    }
+
+    .compare-options {
+      display: grid;
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .checkbox-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 400;
+    }
+
+    .checkbox-row input {
+      width: auto;
+      margin: 0;
+    }
+
+    .stats-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+      gap: 10px;
+      margin-bottom: 18px;
+    }
+
+    .stat-card {
+      border: 1px solid #d8dee9;
+      border-radius: 8px;
+      padding: 12px;
+      background: #fbfcfe;
+    }
+
+    .stat-card span {
+      display: block;
+      color: #5b6472;
+      font-size: 13px;
+    }
+
+    .stat-card strong {
+      display: block;
+      margin-top: 5px;
+      font-size: 24px;
+    }
+
+    .report-toolbar {
+      display: grid;
+      grid-template-columns: 1fr 180px;
+      gap: 10px;
+      margin-bottom: 12px;
+    }
+
+    .status-matched {
+      color: #0f766e;
+      font-weight: 700;
+    }
+
+    .status-missing {
+      color: #c2410c;
+      font-weight: 700;
+    }
+
+    .status-duplicate {
+      color: #a16207;
+      font-weight: 700;
+    }
+
+    .status-unmatched,
+    .status-empty {
+      color: #b42318;
+      font-weight: 700;
+    }
+
+    @media (max-width: 720px) {
+      main {
+        padding: 20px;
+      }
+
+      .tabs,
+      .report-toolbar {
+        grid-template-columns: 1fr;
+      }
+
+      .tabs {
+        display: grid;
+      }
+    }
   </style>
 </head>
 <body>
   <main>
-    <h1>Reorder Excel Columns</h1>
-    <p>Upload an .xlsx file, choose the columns you want in the new order, preview the result, and download it if needed.</p>
+    <h1>Excel Workbook Tools</h1>
+    <p>Reorder Excel columns or compare workbook values, preview the result in the browser, and download only when you choose to.</p>
 
-    <form id="uploadForm">
-      <label for="excelFile">Excel file</label>
-      <input id="excelFile" name="excelFile" type="file" accept=".xlsx" required>
+    <nav class="tabs" aria-label="Workbook tools">
+      <button class="tab-button active" type="button" data-target="reorderWorkflow">Reorder Columns</button>
+      <button class="tab-button" type="button" data-target="compareWorkflow">Compare Workbooks</button>
+    </nav>
 
-      <section id="headerSection" class="header-section" aria-live="polite">
-        <label>Original Excel columns</label>
-        <p>Click a column name to include it in the output. Columns you do not choose will be left out.</p>
-        <div id="headerList" class="header-list"></div>
+    <section id="reorderWorkflow" class="workflow active">
+      <form id="uploadForm">
+        <label for="excelFile">Excel file</label>
+        <input id="excelFile" name="excelFile" type="file" accept=".xlsx" required>
+
+        <section id="sheetSection" class="header-section" aria-live="polite">
+          <label for="sheetName">Excel sheet</label>
+          <select id="sheetName" name="sheetName"></select>
+        </section>
+
+        <section id="headerSection" class="header-section" aria-live="polite">
+          <label>Original Excel columns</label>
+          <p>Click a column name to include it in the output. Columns you do not choose will be left out.</p>
+          <div id="headerList" class="header-list"></div>
+        </section>
+
+        <label for="columnOrder">Column order</label>
+        <input
+          id="columnOrder"
+          name="columnOrder"
+          type="text"
+          placeholder="Choose a file to see its column names"
+          required
+        >
+
+        <div class="actions">
+          <button id="submitButton" type="submit">Preview Reordered Table</button>
+          <a id="downloadButton" href="#" download="reordered.xlsx">Download Reordered Excel</a>
+        </div>
+      </form>
+
+      <div id="message" role="status" aria-live="polite"></div>
+
+      <section id="previewSection" class="preview-section">
+        <h2>Preview</h2>
+        <div class="table-wrap">
+          <table id="previewTable"></table>
+        </div>
       </section>
+    </section>
 
-      <label for="columnOrder">Column order</label>
-      <input
-        id="columnOrder"
-        name="columnOrder"
-        type="text"
-        placeholder="Choose a file to see its column names"
-        required
-      >
+    <section id="compareWorkflow" class="workflow">
+      <form id="compareForm">
+        <label for="compareFiles">Excel files</label>
+        <input id="compareFiles" name="excelFiles" type="file" accept=".xlsx" multiple>
+        <div id="selectedCompareFiles" class="selected-files" aria-live="polite"></div>
 
-      <div class="actions">
-        <button id="submitButton" type="submit">Preview Reordered Table</button>
-        <a id="downloadButton" href="#" download="reordered.xlsx">Download Reordered Excel</a>
-      </div>
-    </form>
+        <div id="compareWorkbooks" class="compare-workbooks"></div>
 
-    <div id="message" role="status" aria-live="polite"></div>
+        <div class="compare-options">
+          <label class="checkbox-row" for="trimWhitespace">
+            <input id="trimWhitespace" type="checkbox" checked>
+            Ignore accidental leading and trailing spaces
+          </label>
+          <label class="checkbox-row" for="ignoreCase">
+            <input id="ignoreCase" type="checkbox">
+            Treat uppercase and lowercase values as equal
+          </label>
+        </div>
 
-    <section id="previewSection" class="preview-section">
-      <h2>Preview</h2>
-      <div class="table-wrap">
-        <table id="previewTable"></table>
-      </div>
+        <div class="actions">
+          <button id="compareButton" type="submit">Preview Comparison Report</button>
+          <a id="compareDownloadButton" href="#" download="comparison-report.xlsx">Download Excel Report</a>
+        </div>
+      </form>
+
+      <div id="compareMessage" role="status" aria-live="polite"></div>
+
+      <section id="comparePreviewSection" class="preview-section">
+        <h2>Comparison Report Preview</h2>
+        <div id="compareStats" class="stats-grid"></div>
+        <div class="report-toolbar">
+          <input id="reportSearch" type="search" placeholder="Search report values or remarks">
+          <select id="statusFilter">
+            <option value="">All statuses</option>
+            <option value="Matched">Matched</option>
+            <option value="Unmatched">Unmatched</option>
+            <option value="Missing">Missing</option>
+            <option value="Duplicate">Duplicate</option>
+          </select>
+        </div>
+        <div class="table-wrap">
+          <table id="comparePreviewTable"></table>
+        </div>
+      </section>
     </section>
   </main>
 
   <script>
     const form = document.getElementById('uploadForm');
     const fileInput = document.getElementById('excelFile');
+    const sheetSection = document.getElementById('sheetSection');
+    const sheetSelect = document.getElementById('sheetName');
     const columnOrderInput = document.getElementById('columnOrder');
     const button = document.getElementById('submitButton');
     const message = document.getElementById('message');
@@ -241,10 +485,46 @@
     const previewSection = document.getElementById('previewSection');
     const previewTable = document.getElementById('previewTable');
     const downloadButton = document.getElementById('downloadButton');
+    const tabButtons = document.querySelectorAll('.tab-button');
+    const workflows = document.querySelectorAll('.workflow');
+    const compareForm = document.getElementById('compareForm');
+    const compareFiles = document.getElementById('compareFiles');
+    const selectedCompareFiles = document.getElementById('selectedCompareFiles');
+    const compareWorkbooks = document.getElementById('compareWorkbooks');
+    const trimWhitespace = document.getElementById('trimWhitespace');
+    const ignoreCase = document.getElementById('ignoreCase');
+    const compareButton = document.getElementById('compareButton');
+    const compareDownloadButton = document.getElementById('compareDownloadButton');
+    const compareMessage = document.getElementById('compareMessage');
+    const comparePreviewSection = document.getElementById('comparePreviewSection');
+    const compareStats = document.getElementById('compareStats');
+    const comparePreviewTable = document.getElementById('comparePreviewTable');
+    const reportSearch = document.getElementById('reportSearch');
+    const statusFilter = document.getElementById('statusFilter');
 
     let excelHeaders = [];
+    let comparisonMetadata = [];
+    let comparisonReport = null;
+    let selectedComparisonFiles = [];
+
+    tabButtons.forEach((tabButton) => {
+      tabButton.addEventListener('click', () => {
+        tabButtons.forEach((button) => button.classList.remove('active'));
+        workflows.forEach((workflow) => workflow.classList.remove('active'));
+        tabButton.classList.add('active');
+        document.getElementById(tabButton.dataset.target).classList.add('active');
+      });
+    });
 
     fileInput.addEventListener('change', async () => {
+      sheetSelect.innerHTML = '';
+      sheetSection.classList.remove('visible');
+      await loadHeaders();
+    });
+
+    sheetSelect.addEventListener('change', loadHeaders);
+
+    async function loadHeaders() {
       excelHeaders = [];
       columnOrderInput.value = '';
       headerList.innerHTML = '';
@@ -264,19 +544,23 @@
         const formData = new FormData();
         formData.append('excelFile', fileInput.files[0]);
 
+        if (sheetSelect.value) {
+          formData.append('sheetName', sheetSelect.value);
+        }
+
         const response = await fetch('/headers', {
           method: 'POST',
           body: formData
         });
 
-        const data = await response.json();
-
         if (!response.ok) {
-          message.textContent = data.error || 'Could not read column names from this file.';
+          message.textContent = await readErrorMessage(response, 'Could not read column names from this file.');
           columnOrderInput.placeholder = 'Type the exact column names, separated by commas';
           return;
         }
 
+        const data = await response.json();
+        renderSheetOptions(data.sheets, data.selectedSheet);
         excelHeaders = data.headers;
         columnOrderInput.placeholder = excelHeaders.join(', ');
         renderHeaderChips();
@@ -284,7 +568,7 @@
         message.textContent = 'Could not read column names. Please check that the server is running.';
         columnOrderInput.placeholder = 'Type the exact column names, separated by commas';
       }
-    });
+    }
 
     columnOrderInput.addEventListener('input', updateUsedHeaderChips);
 
@@ -306,6 +590,20 @@
 
       headerSection.classList.add('visible');
       updateUsedHeaderChips();
+    }
+
+    function renderSheetOptions(sheets, selectedSheet) {
+      sheetSelect.innerHTML = '';
+
+      sheets.forEach((sheet) => {
+        const option = document.createElement('option');
+        option.value = sheet;
+        option.textContent = sheet;
+        option.selected = sheet === selectedSheet;
+        sheetSelect.appendChild(option);
+      });
+
+      sheetSection.classList.toggle('visible', sheets.length > 0);
     }
 
     function addHeaderToOrder(header) {
@@ -331,6 +629,18 @@
         .split(',')
         .map((header) => header.trim())
         .filter(Boolean);
+    }
+
+    async function readErrorMessage(response, fallbackMessage) {
+      const contentType = response.headers.get('content-type') || '';
+
+      if (contentType.includes('application/json')) {
+        const data = await response.json();
+        return data.error || fallbackMessage;
+      }
+
+      const text = await response.text();
+      return text || fallbackMessage;
     }
 
     form.addEventListener('submit', async (event) => {
@@ -407,6 +717,382 @@
       previewSection.classList.remove('visible');
       downloadButton.href = '#';
       downloadButton.classList.remove('visible');
+    }
+
+    compareFiles.addEventListener('change', () => {
+      addComparisonFiles(Array.from(compareFiles.files));
+      compareFiles.value = '';
+      loadComparisonHeaders();
+    });
+
+    function addComparisonFiles(files) {
+      files.forEach((file) => {
+        const alreadySelected = selectedComparisonFiles.some((selectedFile) =>
+          selectedFile.name === file.name
+          && selectedFile.size === file.size
+          && selectedFile.lastModified === file.lastModified
+        );
+
+        if (!alreadySelected) {
+          selectedComparisonFiles.push(file);
+        }
+      });
+
+      renderSelectedComparisonFiles();
+    }
+
+    function renderSelectedComparisonFiles() {
+      selectedCompareFiles.innerHTML = '';
+
+      selectedComparisonFiles.forEach((file, index) => {
+        const row = document.createElement('div');
+        row.className = 'selected-file';
+
+        const name = document.createElement('span');
+        name.textContent = file.name;
+        row.appendChild(name);
+
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'remove-file';
+        removeButton.textContent = 'Remove';
+        removeButton.addEventListener('click', () => {
+          selectedComparisonFiles.splice(index, 1);
+          renderSelectedComparisonFiles();
+          loadComparisonHeaders();
+        });
+        row.appendChild(removeButton);
+
+        selectedCompareFiles.appendChild(row);
+      });
+    }
+
+    async function loadComparisonHeaders() {
+      comparisonMetadata = [];
+      compareWorkbooks.innerHTML = '';
+      clearComparisonPreview();
+      compareMessage.textContent = '';
+      compareMessage.classList.remove('success');
+
+      if (selectedComparisonFiles.length === 0) {
+        return;
+      }
+
+      if (selectedComparisonFiles.length < 2) {
+        compareMessage.textContent = 'Add at least one more Excel file to compare.';
+        return;
+      }
+
+      compareMessage.textContent = 'Reading workbook sheets and headers...';
+
+      try {
+        const formData = new FormData();
+        selectedComparisonFiles.forEach((file) => {
+          formData.append('excelFiles', file);
+        });
+
+        const response = await fetch('/compare/headers', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          compareMessage.textContent = await readErrorMessage(response, 'Could not read comparison headers.');
+          return;
+        }
+
+        const data = await response.json();
+        comparisonMetadata = data.workbooks;
+        renderComparisonControls();
+        compareMessage.textContent = 'Choose a sheet and comparison column for each workbook.';
+        compareMessage.classList.add('success');
+      } catch (error) {
+        compareMessage.textContent = 'Could not read comparison headers. Please check that the server is running.';
+      }
+    }
+
+    function renderComparisonControls() {
+      compareWorkbooks.innerHTML = '';
+
+      comparisonMetadata.forEach((workbook) => {
+        const panel = document.createElement('section');
+        panel.className = 'workbook-panel';
+
+        const title = document.createElement('h3');
+        title.textContent = workbook.fileName;
+        panel.appendChild(title);
+
+        const sheetLabel = document.createElement('label');
+        sheetLabel.textContent = 'Sheet';
+        sheetLabel.setAttribute('for', `compareSheet${workbook.index}`);
+        panel.appendChild(sheetLabel);
+
+        const sheetSelect = document.createElement('select');
+        sheetSelect.id = `compareSheet${workbook.index}`;
+        sheetSelect.dataset.index = workbook.index;
+        sheetSelect.className = 'compare-sheet';
+
+        workbook.sheets.forEach((sheet) => {
+          const option = document.createElement('option');
+          option.value = sheet;
+          option.textContent = sheet;
+          option.selected = sheet === workbook.selectedSheet;
+          sheetSelect.appendChild(option);
+        });
+
+        panel.appendChild(sheetSelect);
+
+        const columnLabel = document.createElement('label');
+        columnLabel.textContent = 'Comparison column';
+        columnLabel.setAttribute('for', `compareColumn${workbook.index}`);
+        panel.appendChild(columnLabel);
+
+        const columnSelect = document.createElement('select');
+        columnSelect.id = `compareColumn${workbook.index}`;
+        columnSelect.dataset.index = workbook.index;
+        columnSelect.className = 'compare-column';
+        panel.appendChild(columnSelect);
+
+        const warning = document.createElement('p');
+        warning.id = `compareWarning${workbook.index}`;
+        warning.style.marginBottom = '0';
+        panel.appendChild(warning);
+
+        sheetSelect.addEventListener('change', () => renderComparisonColumnOptions(workbook.index));
+        compareWorkbooks.appendChild(panel);
+        renderComparisonColumnOptions(workbook.index);
+      });
+    }
+
+    function renderComparisonColumnOptions(workbookIndex) {
+      const workbook = comparisonMetadata.find((item) => item.index === Number(workbookIndex));
+      const sheetSelect = document.getElementById(`compareSheet${workbookIndex}`);
+      const columnSelect = document.getElementById(`compareColumn${workbookIndex}`);
+      const warning = document.getElementById(`compareWarning${workbookIndex}`);
+      const selectedSheet = sheetSelect.value;
+      const sheetInfo = workbook.headersBySheet[selectedSheet] || { headers: [], duplicateHeaders: [] };
+
+      columnSelect.innerHTML = '';
+
+      sheetInfo.headers.forEach((header) => {
+        const option = document.createElement('option');
+        option.value = header;
+        option.textContent = header;
+        columnSelect.appendChild(option);
+      });
+
+      warning.textContent = '';
+
+      if (sheetInfo.duplicateHeaders.length > 0) {
+        warning.textContent = `Duplicate headers: ${sheetInfo.duplicateHeaders.join(', ')}`;
+      } else if (sheetInfo.headers.length === 0) {
+        warning.textContent = 'No readable headers found in this sheet.';
+      }
+    }
+
+    compareForm.addEventListener('submit', async (event) => {
+      event.preventDefault();
+
+      clearComparisonPreview();
+      compareMessage.textContent = '';
+      compareMessage.classList.remove('success');
+
+      if (selectedComparisonFiles.length < 2) {
+        compareMessage.textContent = 'Please choose at least two Excel files to compare.';
+        return;
+      }
+
+      const sheetNames = Array.from(document.querySelectorAll('.compare-sheet')).map((select) => select.value);
+      const comparisonColumns = Array.from(document.querySelectorAll('.compare-column')).map((select) => select.value);
+
+      if (comparisonColumns.length !== selectedComparisonFiles.length || comparisonColumns.some((column) => !column)) {
+        compareMessage.textContent = 'Please select a comparison column for every workbook.';
+        return;
+      }
+
+      compareButton.disabled = true;
+      compareButton.textContent = 'Generating preview...';
+      compareMessage.textContent = 'Comparing workbooks and preparing the preview...';
+
+      try {
+        const formData = new FormData();
+        selectedComparisonFiles.forEach((file) => {
+          formData.append('excelFiles', file);
+        });
+        formData.append('sheetNames', JSON.stringify(sheetNames));
+        formData.append('comparisonColumns', JSON.stringify(comparisonColumns));
+        formData.append('options', JSON.stringify({
+          trimWhitespace: trimWhitespace.checked,
+          ignoreCase: ignoreCase.checked
+        }));
+
+        const response = await fetch('/compare/run', {
+          method: 'POST',
+          body: formData
+        });
+
+        if (!response.ok) {
+          compareMessage.textContent = await readErrorMessage(response, 'Could not generate the comparison report.');
+          return;
+        }
+
+        const data = await response.json();
+        comparisonReport = data.report;
+        renderComparisonReport(comparisonReport);
+        compareDownloadButton.href = data.downloadUrl;
+        compareDownloadButton.classList.add('visible');
+        compareMessage.textContent = 'Report preview ready. Download is available if you want the Excel report.';
+        compareMessage.classList.add('success');
+      } catch (error) {
+        compareMessage.textContent = 'Comparison failed. Please check that the server is running and try again.';
+      } finally {
+        compareButton.disabled = false;
+        compareButton.textContent = 'Preview Comparison Report';
+      }
+    });
+
+    reportSearch.addEventListener('input', () => {
+      if (comparisonReport) {
+        renderComparisonRows(comparisonReport);
+      }
+    });
+
+    statusFilter.addEventListener('change', () => {
+      if (comparisonReport) {
+        renderComparisonRows(comparisonReport);
+      }
+    });
+
+    function renderComparisonReport(report) {
+      const stats = [
+        ['Matched', report.summary.matched],
+        ['Unmatched', report.summary.unmatched],
+        ['Missing', report.summary.missing],
+        ['Duplicates', report.summary.duplicates],
+        ['Empty', report.summary.empty],
+        ['Total Values', report.summary.uniqueValues],
+        ['Rows Scanned', report.summary.rowsScanned]
+      ];
+
+      compareStats.innerHTML = '';
+      stats.forEach(([label, value]) => {
+        const card = document.createElement('div');
+        card.className = 'stat-card';
+        card.innerHTML = `<span>${label}</span><strong>${value}</strong>`;
+        compareStats.appendChild(card);
+      });
+
+      renderComparisonRows(report);
+      comparePreviewSection.classList.add('visible');
+    }
+
+    function renderComparisonRows(report) {
+      const workbookNames = report.workbooks.map((workbook) => workbook.fileName);
+      const searchTerm = reportSearch.value.trim().toLowerCase();
+      const selectedStatus = statusFilter.value;
+      const rows = report.detailedResults.filter((row) => {
+        const searchableText = [
+          row.rowNumber,
+          ...Object.values(row.values || {}),
+          row.overallStatus,
+          row.remarks,
+          ...Object.values(row.statuses)
+        ].join(' ').toLowerCase();
+
+        const statusMatches = selectedStatus === 'Duplicate'
+          ? Object.values(row.statuses).some((status) => String(status).includes('Duplicate'))
+          : !selectedStatus || row.overallStatus === selectedStatus;
+
+        return statusMatches
+          && (!searchTerm || searchableText.includes(searchTerm));
+      });
+
+      comparePreviewTable.innerHTML = '';
+
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      const headers = ['Row', ...workbookNames.flatMap((workbookName) => [
+        `${workbookName} Value`,
+        `${workbookName} Status`
+      ]), 'Overall Status', 'Remarks'];
+
+      headers.forEach((header) => {
+        const th = document.createElement('th');
+        th.textContent = header;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      comparePreviewTable.appendChild(thead);
+
+      const tbody = document.createElement('tbody');
+      rows.forEach((row) => {
+        const tr = document.createElement('tr');
+        appendCell(tr, row.rowNumber);
+        workbookNames.forEach((workbookName) => {
+          appendCell(tr, (row.values || {})[workbookName] || '');
+          appendCell(tr, row.statuses[workbookName] || 'Missing', row.statuses[workbookName]);
+        });
+        appendCell(tr, row.overallStatus, row.overallStatus);
+        appendCell(tr, row.remarks);
+        tbody.appendChild(tr);
+      });
+
+      if (rows.length === 0) {
+        const tr = document.createElement('tr');
+        const td = document.createElement('td');
+        td.colSpan = workbookNames.length * 2 + 3;
+        td.textContent = 'No report rows match the current filters.';
+        tr.appendChild(td);
+        tbody.appendChild(tr);
+      }
+
+      comparePreviewTable.appendChild(tbody);
+    }
+
+    function appendCell(row, value, status) {
+      const td = document.createElement('td');
+      td.textContent = value ?? '';
+
+      if (status) {
+        td.className = getStatusClass(status);
+      }
+
+      row.appendChild(td);
+    }
+
+    function getStatusClass(status) {
+      const normalizedStatus = String(status).toLowerCase();
+
+      if (normalizedStatus.includes('duplicate')) {
+        return 'status-duplicate';
+      }
+
+      if (normalizedStatus.includes('unmatched')) {
+        return 'status-unmatched';
+      }
+
+      if (normalizedStatus.includes('missing')) {
+        return 'status-missing';
+      }
+
+      if (normalizedStatus.includes('empty')) {
+        return 'status-empty';
+      }
+
+      if (normalizedStatus.includes('matched')) {
+        return 'status-matched';
+      }
+
+      return '';
+    }
+
+    function clearComparisonPreview() {
+      comparisonReport = null;
+      comparePreviewTable.innerHTML = '';
+      compareStats.innerHTML = '';
+      comparePreviewSection.classList.remove('visible');
+      compareDownloadButton.href = '#';
+      compareDownloadButton.classList.remove('visible');
     }
   </script>
 </body>
