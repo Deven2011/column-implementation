@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Excel Column Reorder</title>
+  <title>Excel Workbook Tools</title>
   <style>
     * {
       box-sizing: border-box;
@@ -20,7 +20,7 @@
     }
 
     main {
-      width: min(94vw, 1120px);
+      width: min(94vw, 1180px);
       padding: 28px;
       background: #ffffff;
       border: 1px solid #d8dee9;
@@ -34,7 +34,7 @@
     }
 
     p {
-      margin: 0 0 24px;
+      margin: 0 0 18px;
       color: #5b6472;
       line-height: 1.5;
     }
@@ -96,7 +96,8 @@
       margin: -4px 0 18px;
     }
 
-    .header-section.visible {
+    .header-section.visible,
+    .preview-section.visible {
       display: block;
     }
 
@@ -106,7 +107,8 @@
       font-size: 14px;
     }
 
-    .header-list {
+    .header-list,
+    .check-grid {
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -138,7 +140,8 @@
     #submitButton,
     #downloadButton,
     #compareButton,
-    #compareDownloadButton {
+    #compareDownloadButton,
+    .pager button {
       width: 100%;
       padding: 12px 16px;
       border: 0;
@@ -150,17 +153,7 @@
       font-weight: 700;
     }
 
-    #downloadButton {
-      display: none;
-      background: #0f766e;
-      text-align: center;
-      text-decoration: none;
-    }
-
-    #downloadButton.visible {
-      display: block;
-    }
-
+    #downloadButton,
     #compareDownloadButton {
       display: none;
       background: #0f766e;
@@ -168,12 +161,14 @@
       text-decoration: none;
     }
 
+    #downloadButton.visible,
     #compareDownloadButton.visible {
       display: block;
     }
 
     #submitButton:disabled,
-    #compareButton:disabled {
+    #compareButton:disabled,
+    .pager button:disabled {
       cursor: wait;
       opacity: 0.72;
     }
@@ -196,17 +191,13 @@
       margin-top: 22px;
     }
 
-    .preview-section.visible {
-      display: block;
-    }
-
     .preview-section h2 {
       margin: 0 0 12px;
       font-size: 22px;
     }
 
     .table-wrap {
-      max-height: 360px;
+      max-height: 430px;
       overflow: auto;
       border: 1px solid #d8dee9;
       border-radius: 8px;
@@ -224,6 +215,7 @@
       border-bottom: 1px solid #e5e7eb;
       text-align: left;
       white-space: nowrap;
+      vertical-align: top;
     }
 
     th {
@@ -231,10 +223,39 @@
       top: 0;
       background: #eef4ff;
       font-weight: 700;
+      z-index: 1;
+    }
+
+    th.sortable {
+      cursor: pointer;
     }
 
     tr:last-child td {
       border-bottom: 0;
+    }
+
+    .wizard-steps {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
+    }
+
+    .step {
+      padding: 9px 10px;
+      border: 1px solid #d8dee9;
+      border-radius: 6px;
+      background: #fbfcfe;
+      color: #5b6472;
+      font-size: 13px;
+      font-weight: 700;
+      text-align: center;
+    }
+
+    .step.active {
+      border-color: #2563eb;
+      background: #eef4ff;
+      color: #1f2937;
     }
 
     .compare-workbooks {
@@ -274,34 +295,47 @@
       font-weight: 700;
     }
 
-    .workbook-panel {
+    .workbook-panel,
+    .compare-panel {
       border: 1px solid #d8dee9;
       border-radius: 8px;
       padding: 14px;
       background: #fbfcfe;
+      margin-bottom: 16px;
     }
 
-    .workbook-panel h3 {
+    .workbook-panel h3,
+    .compare-panel h3 {
       margin: 0 0 12px;
       font-size: 16px;
     }
 
-    .compare-options {
-      display: grid;
-      gap: 8px;
-      margin-bottom: 18px;
-    }
-
-    .checkbox-row {
+    .checkbox-row,
+    .check-option {
       display: flex;
       align-items: center;
       gap: 8px;
       font-weight: 400;
     }
 
-    .checkbox-row input {
+    .checkbox-row input,
+    .check-option input {
       width: auto;
       margin: 0;
+    }
+
+    .check-option {
+      padding: 8px 10px;
+      border: 1px solid #d8dee9;
+      border-radius: 6px;
+      background: #ffffff;
+    }
+
+    .compare-options {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 8px;
+      margin-bottom: 18px;
     }
 
     .stats-grid {
@@ -332,30 +366,64 @@
 
     .report-toolbar {
       display: grid;
-      grid-template-columns: 1fr 180px;
+      grid-template-columns: 1fr 170px 220px;
       gap: 10px;
       margin-bottom: 12px;
     }
 
-    .status-matched {
+    .pager {
+      display: grid;
+      grid-template-columns: 120px 1fr 120px;
+      align-items: center;
+      gap: 10px;
+      margin-top: 12px;
+      text-align: center;
+      color: #5b6472;
+      font-size: 14px;
+    }
+
+    .details-row td {
+      background: #fbfcfe;
+      white-space: normal;
+    }
+
+    .detail-grid {
+      display: grid;
+      gap: 8px;
+    }
+
+    .detail-card {
+      border: 1px solid #d8dee9;
+      border-radius: 6px;
+      padding: 10px;
+      background: #ffffff;
+    }
+
+    .detail-card strong {
+      display: block;
+      margin-bottom: 6px;
+    }
+
+    .status-match {
       color: #0f766e;
       font-weight: 700;
     }
 
-    .status-missing {
+    .status-missing,
+    .status-duplicate-key {
       color: #c2410c;
       font-weight: 700;
     }
 
-    .status-duplicate {
-      color: #a16207;
+    .status-mismatch,
+    .status-blank {
+      color: #b42318;
       font-weight: 700;
     }
 
-    .status-unmatched,
-    .status-empty {
-      color: #b42318;
-      font-weight: 700;
+    .muted {
+      color: #5b6472;
+      font-size: 14px;
     }
 
     @media (max-width: 720px) {
@@ -364,7 +432,8 @@
       }
 
       .tabs,
-      .report-toolbar {
+      .report-toolbar,
+      .pager {
         grid-template-columns: 1fr;
       }
 
@@ -377,11 +446,11 @@
 <body>
   <main>
     <h1>Excel Workbook Tools</h1>
-    <p>Reorder Excel columns or compare workbook values, preview the result in the browser, and download only when you choose to.</p>
+    <p>Reorder Excel columns or compare records across workbooks, preview the result in the browser, and download only when you choose to.</p>
 
     <nav class="tabs" aria-label="Workbook tools">
       <button class="tab-button active" type="button" data-target="reorderWorkflow">Reorder Columns</button>
-      <button class="tab-button" type="button" data-target="compareWorkflow">Compare Workbooks</button>
+      <button class="tab-button" type="button" data-target="compareWorkflow">Compare Records</button>
     </nav>
 
     <section id="reorderWorkflow" class="workflow active">
@@ -426,26 +495,66 @@
     </section>
 
     <section id="compareWorkflow" class="workflow">
+      <div class="wizard-steps" aria-label="Comparison steps">
+        <div class="step active">1 Upload</div>
+        <div class="step">2 Sheets</div>
+        <div class="step">3 Keys</div>
+        <div class="step">4 Columns</div>
+        <div class="step">5 Options</div>
+        <div class="step">6 Report</div>
+      </div>
+
       <form id="compareForm">
-        <label for="compareFiles">Excel files</label>
+        <label for="compareFiles">Excel workbooks</label>
         <input id="compareFiles" name="excelFiles" type="file" accept=".xlsx" multiple>
         <div id="selectedCompareFiles" class="selected-files" aria-live="polite"></div>
 
         <div id="compareWorkbooks" class="compare-workbooks"></div>
 
-        <div class="compare-options">
-          <label class="checkbox-row" for="trimWhitespace">
-            <input id="trimWhitespace" type="checkbox" checked>
-            Ignore accidental leading and trailing spaces
-          </label>
-          <label class="checkbox-row" for="ignoreCase">
-            <input id="ignoreCase" type="checkbox">
-            Treat uppercase and lowercase values as equal
-          </label>
-        </div>
+        <section class="compare-panel">
+          <h3>Key Columns</h3>
+          <p class="muted">Choose one or more columns that uniquely identify a record. Composite keys are supported.</p>
+          <div id="keyColumnOptions" class="check-grid"></div>
+        </section>
+
+        <section class="compare-panel">
+          <h3>Comparison Columns</h3>
+          <p class="muted">Choose one or more fields to reconcile for every matched key.</p>
+          <div id="comparisonColumnOptions" class="check-grid"></div>
+        </section>
+
+        <section class="compare-panel">
+          <h3>Comparison Options</h3>
+          <div class="compare-options">
+            <label class="checkbox-row" for="ignoreWhitespace">
+              <input id="ignoreWhitespace" type="checkbox" checked>
+              Ignore leading/trailing spaces
+            </label>
+            <label class="checkbox-row" for="ignoreCase">
+              <input id="ignoreCase" type="checkbox">
+              Ignore case
+            </label>
+            <label class="checkbox-row" for="treatNumbersAsTextEqual">
+              <input id="treatNumbersAsTextEqual" type="checkbox" checked>
+              Treat numbers stored as text as equal
+            </label>
+            <label class="checkbox-row" for="evaluateFormulas">
+              <input id="evaluateFormulas" type="checkbox" checked>
+              Evaluate formulas using cached values
+            </label>
+            <label class="checkbox-row" for="ignoreBlankRows">
+              <input id="ignoreBlankRows" type="checkbox" checked>
+              Ignore blank rows
+            </label>
+            <label class="checkbox-row" for="ignoreHiddenRows">
+              <input id="ignoreHiddenRows" type="checkbox">
+              Ignore hidden rows
+            </label>
+          </div>
+        </section>
 
         <div class="actions">
-          <button id="compareButton" type="submit">Preview Comparison Report</button>
+          <button id="compareButton" type="submit">Run Record Comparison</button>
           <a id="compareDownloadButton" href="#" download="comparison-report.xlsx">Download Excel Report</a>
         </div>
       </form>
@@ -453,20 +562,29 @@
       <div id="compareMessage" role="status" aria-live="polite"></div>
 
       <section id="comparePreviewSection" class="preview-section">
-        <h2>Comparison Report Preview</h2>
+        <h2>Reconciliation Report Preview</h2>
         <div id="compareStats" class="stats-grid"></div>
         <div class="report-toolbar">
-          <input id="reportSearch" type="search" placeholder="Search report values or remarks">
+          <input id="reportSearch" type="search" placeholder="Search keys, values, or results">
           <select id="statusFilter">
             <option value="">All statuses</option>
-            <option value="Matched">Matched</option>
-            <option value="Unmatched">Unmatched</option>
-            <option value="Missing">Missing</option>
-            <option value="Duplicate">Duplicate</option>
+            <option value="Match">Only Matches</option>
+            <option value="Mismatch">Only Mismatches</option>
+            <option value="Missing">Only Missing</option>
+            <option value="Duplicate Key">Only Duplicate Keys</option>
+            <option value="Blank">Only Blank Values</option>
+          </select>
+          <select id="columnFilter">
+            <option value="">All comparison columns</option>
           </select>
         </div>
         <div class="table-wrap">
           <table id="comparePreviewTable"></table>
+        </div>
+        <div class="pager">
+          <button id="prevPage" type="button">Previous</button>
+          <span id="pageStatus"></span>
+          <button id="nextPage" type="button">Next</button>
         </div>
       </section>
     </section>
@@ -487,12 +605,19 @@
     const downloadButton = document.getElementById('downloadButton');
     const tabButtons = document.querySelectorAll('.tab-button');
     const workflows = document.querySelectorAll('.workflow');
+
     const compareForm = document.getElementById('compareForm');
     const compareFiles = document.getElementById('compareFiles');
     const selectedCompareFiles = document.getElementById('selectedCompareFiles');
     const compareWorkbooks = document.getElementById('compareWorkbooks');
-    const trimWhitespace = document.getElementById('trimWhitespace');
+    const keyColumnOptions = document.getElementById('keyColumnOptions');
+    const comparisonColumnOptions = document.getElementById('comparisonColumnOptions');
+    const ignoreWhitespace = document.getElementById('ignoreWhitespace');
     const ignoreCase = document.getElementById('ignoreCase');
+    const treatNumbersAsTextEqual = document.getElementById('treatNumbersAsTextEqual');
+    const evaluateFormulas = document.getElementById('evaluateFormulas');
+    const ignoreBlankRows = document.getElementById('ignoreBlankRows');
+    const ignoreHiddenRows = document.getElementById('ignoreHiddenRows');
     const compareButton = document.getElementById('compareButton');
     const compareDownloadButton = document.getElementById('compareDownloadButton');
     const compareMessage = document.getElementById('compareMessage');
@@ -501,11 +626,20 @@
     const comparePreviewTable = document.getElementById('comparePreviewTable');
     const reportSearch = document.getElementById('reportSearch');
     const statusFilter = document.getElementById('statusFilter');
+    const columnFilter = document.getElementById('columnFilter');
+    const prevPage = document.getElementById('prevPage');
+    const nextPage = document.getElementById('nextPage');
+    const pageStatus = document.getElementById('pageStatus');
 
     let excelHeaders = [];
+    let comparisonUploadId = null;
     let comparisonMetadata = [];
     let comparisonReport = null;
     let selectedComparisonFiles = [];
+    let expandedKey = null;
+    let currentPage = 1;
+    let sortState = { column: 'key', direction: 'asc' };
+    const pageSize = 25;
 
     tabButtons.forEach((tabButton) => {
       tabButton.addEventListener('click', () => {
@@ -722,7 +856,7 @@
     compareFiles.addEventListener('change', () => {
       addComparisonFiles(Array.from(compareFiles.files));
       compareFiles.value = '';
-      loadComparisonHeaders();
+      uploadComparisonFiles();
     });
 
     function addComparisonFiles(files) {
@@ -759,7 +893,7 @@
         removeButton.addEventListener('click', () => {
           selectedComparisonFiles.splice(index, 1);
           renderSelectedComparisonFiles();
-          loadComparisonHeaders();
+          uploadComparisonFiles();
         });
         row.appendChild(removeButton);
 
@@ -767,23 +901,27 @@
       });
     }
 
-    async function loadComparisonHeaders() {
+    async function uploadComparisonFiles() {
+      comparisonUploadId = null;
       comparisonMetadata = [];
       compareWorkbooks.innerHTML = '';
+      keyColumnOptions.innerHTML = '';
+      comparisonColumnOptions.innerHTML = '';
       clearComparisonPreview();
-      compareMessage.textContent = '';
-      compareMessage.classList.remove('success');
+      setCompareMessage('', false);
+      setStep(1);
 
       if (selectedComparisonFiles.length === 0) {
         return;
       }
 
       if (selectedComparisonFiles.length < 2) {
-        compareMessage.textContent = 'Add at least one more Excel file to compare.';
+        setCompareMessage('Add at least one more Excel workbook to compare.', false);
         return;
       }
 
-      compareMessage.textContent = 'Reading workbook sheets and headers...';
+      setCompareMessage('Uploading and reading workbook headers...', true);
+      setStep(2);
 
       try {
         const formData = new FormData();
@@ -791,23 +929,24 @@
           formData.append('excelFiles', file);
         });
 
-        const response = await fetch('/compare/headers', {
+        const response = await fetch('/compare/upload', {
           method: 'POST',
           body: formData
         });
 
         if (!response.ok) {
-          compareMessage.textContent = await readErrorMessage(response, 'Could not read comparison headers.');
+          setCompareMessage(await readErrorMessage(response, 'Could not read comparison workbooks.'), false);
           return;
         }
 
         const data = await response.json();
+        comparisonUploadId = data.uploadId;
         comparisonMetadata = data.workbooks;
         renderComparisonControls();
-        compareMessage.textContent = 'Choose a sheet and comparison column for each workbook.';
-        compareMessage.classList.add('success');
+        setCompareMessage('Choose sheets, key columns, and comparison columns.', true);
+        setStep(3);
       } catch (error) {
-        compareMessage.textContent = 'Could not read comparison headers. Please check that the server is running.';
+        setCompareMessage('Could not read comparison workbooks. Please check that the server is running.', false);
       }
     }
 
@@ -827,158 +966,237 @@
         sheetLabel.setAttribute('for', `compareSheet${workbook.index}`);
         panel.appendChild(sheetLabel);
 
-        const sheetSelect = document.createElement('select');
-        sheetSelect.id = `compareSheet${workbook.index}`;
-        sheetSelect.dataset.index = workbook.index;
-        sheetSelect.className = 'compare-sheet';
+        const workbookSheetSelect = document.createElement('select');
+        workbookSheetSelect.id = `compareSheet${workbook.index}`;
+        workbookSheetSelect.dataset.index = workbook.index;
+        workbookSheetSelect.className = 'compare-sheet';
 
         workbook.sheets.forEach((sheet) => {
           const option = document.createElement('option');
           option.value = sheet;
           option.textContent = sheet;
           option.selected = sheet === workbook.selectedSheet;
-          sheetSelect.appendChild(option);
+          workbookSheetSelect.appendChild(option);
         });
 
-        panel.appendChild(sheetSelect);
-
-        const columnLabel = document.createElement('label');
-        columnLabel.textContent = 'Comparison column';
-        columnLabel.setAttribute('for', `compareColumn${workbook.index}`);
-        panel.appendChild(columnLabel);
-
-        const columnSelect = document.createElement('select');
-        columnSelect.id = `compareColumn${workbook.index}`;
-        columnSelect.dataset.index = workbook.index;
-        columnSelect.className = 'compare-column';
-        panel.appendChild(columnSelect);
+        workbookSheetSelect.addEventListener('change', renderCommonColumnOptions);
+        panel.appendChild(workbookSheetSelect);
 
         const warning = document.createElement('p');
         warning.id = `compareWarning${workbook.index}`;
+        warning.className = 'muted';
         warning.style.marginBottom = '0';
         panel.appendChild(warning);
 
-        sheetSelect.addEventListener('change', () => renderComparisonColumnOptions(workbook.index));
         compareWorkbooks.appendChild(panel);
-        renderComparisonColumnOptions(workbook.index);
+      });
+
+      renderCommonColumnOptions();
+    }
+
+    function renderCommonColumnOptions() {
+      const previousKeys = getCheckedValues('key-column');
+      const previousComparisons = getCheckedValues('comparison-column');
+      const commonHeaders = getCommonHeaders();
+
+      renderCheckboxList(keyColumnOptions, commonHeaders, 'key-column', previousKeys);
+      renderCheckboxList(comparisonColumnOptions, commonHeaders, 'comparison-column', previousComparisons);
+      renderWorkbookWarnings();
+    }
+
+    function getCommonHeaders() {
+      const headerSets = comparisonMetadata.map((workbook) => {
+        const selectedSheet = document.getElementById(`compareSheet${workbook.index}`)?.value || workbook.selectedSheet;
+        const sheetInfo = workbook.headersBySheet[selectedSheet] || { headers: [] };
+        return new Set(sheetInfo.headers || []);
+      });
+
+      if (headerSets.length === 0) {
+        return [];
+      }
+
+      return Array.from(headerSets[0])
+        .filter((header) => headerSets.every((set) => set.has(header)))
+        .sort((firstHeader, secondHeader) => firstHeader.localeCompare(secondHeader, undefined, { sensitivity: 'base' }));
+    }
+
+    function renderCheckboxList(container, headers, className, previouslyChecked) {
+      container.innerHTML = '';
+
+      if (headers.length === 0) {
+        const empty = document.createElement('p');
+        empty.className = 'muted';
+        empty.textContent = 'No shared valid headers are available across the selected sheets.';
+        container.appendChild(empty);
+        return;
+      }
+
+      headers.forEach((header) => {
+        const label = document.createElement('label');
+        label.className = 'check-option';
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.className = className;
+        checkbox.value = header;
+        checkbox.checked = previouslyChecked.includes(header);
+        checkbox.addEventListener('change', () => {
+          if (className === 'comparison-column') {
+            renderColumnFilterOptions();
+          }
+        });
+
+        label.appendChild(checkbox);
+        label.appendChild(document.createTextNode(header));
+        container.appendChild(label);
       });
     }
 
-    function renderComparisonColumnOptions(workbookIndex) {
-      const workbook = comparisonMetadata.find((item) => item.index === Number(workbookIndex));
-      const sheetSelect = document.getElementById(`compareSheet${workbookIndex}`);
-      const columnSelect = document.getElementById(`compareColumn${workbookIndex}`);
-      const warning = document.getElementById(`compareWarning${workbookIndex}`);
-      const selectedSheet = sheetSelect.value;
-      const sheetInfo = workbook.headersBySheet[selectedSheet] || { headers: [], duplicateHeaders: [] };
+    function renderWorkbookWarnings() {
+      comparisonMetadata.forEach((workbook) => {
+        const selectedSheet = document.getElementById(`compareSheet${workbook.index}`)?.value || workbook.selectedSheet;
+        const sheetInfo = workbook.headersBySheet[selectedSheet] || { errors: [] };
+        const warning = document.getElementById(`compareWarning${workbook.index}`);
 
-      columnSelect.innerHTML = '';
+        if (!warning) {
+          return;
+        }
 
-      sheetInfo.headers.forEach((header) => {
-        const option = document.createElement('option');
-        option.value = header;
-        option.textContent = header;
-        columnSelect.appendChild(option);
+        warning.textContent = sheetInfo.errors && sheetInfo.errors.length > 0
+          ? sheetInfo.errors.join('; ')
+          : `${(sheetInfo.headers || []).length} headers found.`;
       });
-
-      warning.textContent = '';
-
-      if (sheetInfo.duplicateHeaders.length > 0) {
-        warning.textContent = `Duplicate headers: ${sheetInfo.duplicateHeaders.join(', ')}`;
-      } else if (sheetInfo.headers.length === 0) {
-        warning.textContent = 'No readable headers found in this sheet.';
-      }
     }
 
     compareForm.addEventListener('submit', async (event) => {
       event.preventDefault();
-
       clearComparisonPreview();
-      compareMessage.textContent = '';
-      compareMessage.classList.remove('success');
+      setCompareMessage('', false);
 
-      if (selectedComparisonFiles.length < 2) {
-        compareMessage.textContent = 'Please choose at least two Excel files to compare.';
+      if (!comparisonUploadId) {
+        setCompareMessage('Please upload at least two valid Excel workbooks first.', false);
         return;
       }
 
-      const sheetNames = Array.from(document.querySelectorAll('.compare-sheet')).map((select) => select.value);
-      const comparisonColumns = Array.from(document.querySelectorAll('.compare-column')).map((select) => select.value);
+      const sheetSelections = Array.from(document.querySelectorAll('.compare-sheet')).map((select) => select.value);
+      const keyColumns = getCheckedValues('key-column');
+      const comparisonColumns = getCheckedValues('comparison-column');
 
-      if (comparisonColumns.length !== selectedComparisonFiles.length || comparisonColumns.some((column) => !column)) {
-        compareMessage.textContent = 'Please select a comparison column for every workbook.';
+      if (keyColumns.length === 0) {
+        setCompareMessage('Select at least one key column.', false);
+        return;
+      }
+
+      if (comparisonColumns.length === 0) {
+        setCompareMessage('Select at least one comparison column.', false);
         return;
       }
 
       compareButton.disabled = true;
-      compareButton.textContent = 'Generating preview...';
-      compareMessage.textContent = 'Comparing workbooks and preparing the preview...';
+      compareButton.textContent = 'Comparing...';
+      setCompareMessage('Indexing workbook rows by key and reconciling matched records...', true);
+      setStep(6);
 
       try {
-        const formData = new FormData();
-        selectedComparisonFiles.forEach((file) => {
-          formData.append('excelFiles', file);
-        });
-        formData.append('sheetNames', JSON.stringify(sheetNames));
-        formData.append('comparisonColumns', JSON.stringify(comparisonColumns));
-        formData.append('options', JSON.stringify({
-          trimWhitespace: trimWhitespace.checked,
-          ignoreCase: ignoreCase.checked
-        }));
-
-        const response = await fetch('/compare/run', {
+        const response = await fetch('/compare/analyze', {
           method: 'POST',
-          body: formData
+          headers: {
+            'Content-Type': 'application/json'
+          },
+          body: JSON.stringify({
+            uploadId: comparisonUploadId,
+            sheetSelections,
+            keyColumns,
+            comparisonColumns,
+            options: {
+              ignoreWhitespace: ignoreWhitespace.checked,
+              ignoreCase: ignoreCase.checked,
+              treatNumbersAsTextEqual: treatNumbersAsTextEqual.checked,
+              evaluateFormulas: evaluateFormulas.checked,
+              ignoreBlankRows: ignoreBlankRows.checked,
+              ignoreHiddenRows: ignoreHiddenRows.checked
+            }
+          })
         });
 
         if (!response.ok) {
-          compareMessage.textContent = await readErrorMessage(response, 'Could not generate the comparison report.');
+          setCompareMessage(await readErrorMessage(response, 'Could not generate the comparison report.'), false);
           return;
         }
 
         const data = await response.json();
         comparisonReport = data.report;
+        expandedKey = null;
+        currentPage = 1;
+        renderColumnFilterOptions();
         renderComparisonReport(comparisonReport);
         compareDownloadButton.href = data.downloadUrl;
         compareDownloadButton.classList.add('visible');
-        compareMessage.textContent = 'Report preview ready. Download is available if you want the Excel report.';
-        compareMessage.classList.add('success');
+        setCompareMessage('Report preview ready. The Excel reconciliation workbook is available for download.', true);
       } catch (error) {
-        compareMessage.textContent = 'Comparison failed. Please check that the server is running and try again.';
+        setCompareMessage('Comparison failed. Please check that the server is running and try again.', false);
       } finally {
         compareButton.disabled = false;
-        compareButton.textContent = 'Preview Comparison Report';
+        compareButton.textContent = 'Run Record Comparison';
       }
     });
 
-    reportSearch.addEventListener('input', () => {
-      if (comparisonReport) {
-        renderComparisonRows(comparisonReport);
-      }
+    [reportSearch, statusFilter, columnFilter].forEach((control) => {
+      control.addEventListener('input', () => {
+        if (comparisonReport) {
+          currentPage = 1;
+          renderComparisonRows(comparisonReport);
+        }
+      });
     });
 
-    statusFilter.addEventListener('change', () => {
-      if (comparisonReport) {
-        renderComparisonRows(comparisonReport);
-      }
+    prevPage.addEventListener('click', () => {
+      currentPage = Math.max(1, currentPage - 1);
+      renderComparisonRows(comparisonReport);
     });
+
+    nextPage.addEventListener('click', () => {
+      currentPage += 1;
+      renderComparisonRows(comparisonReport);
+    });
+
+    function getCheckedValues(className) {
+      return Array.from(document.querySelectorAll(`.${className}:checked`)).map((checkbox) => checkbox.value);
+    }
+
+    function renderColumnFilterOptions() {
+      const selected = columnFilter.value;
+      const columns = comparisonReport
+        ? comparisonReport.comparisonColumns
+        : getCheckedValues('comparison-column');
+
+      columnFilter.innerHTML = '<option value="">All comparison columns</option>';
+      columns.forEach((column) => {
+        const option = document.createElement('option');
+        option.value = column;
+        option.textContent = column;
+        option.selected = column === selected;
+        columnFilter.appendChild(option);
+      });
+    }
 
     function renderComparisonReport(report) {
       const stats = [
-        ['Matched', report.summary.matched],
-        ['Unmatched', report.summary.unmatched],
-        ['Missing', report.summary.missing],
-        ['Duplicates', report.summary.duplicates],
-        ['Empty', report.summary.empty],
-        ['Total Values', report.summary.uniqueValues],
-        ['Rows Scanned', report.summary.rowsScanned]
+        ['Total Records', report.summary.totalRecords],
+        ['Matched', report.summary.matchedRecords],
+        ['Mismatched', report.summary.mismatchedRecords],
+        ['Missing', report.summary.missingRecords],
+        ['Duplicate Keys', report.summary.duplicateKeys],
+        ['Blank Keys', report.summary.blankKeys],
+        ['Warnings', report.summary.warnings],
+        ['Execution Time', `${report.executionTimeMs} ms`]
       ];
 
       compareStats.innerHTML = '';
       stats.forEach(([label, value]) => {
         const card = document.createElement('div');
         card.className = 'stat-card';
-        card.innerHTML = `<span>${label}</span><strong>${value}</strong>`;
+        card.innerHTML = `<span>${escapeHtml(label)}</span><strong>${escapeHtml(value)}</strong>`;
         compareStats.appendChild(card);
       });
 
@@ -987,66 +1205,176 @@
     }
 
     function renderComparisonRows(report) {
-      const workbookNames = report.workbooks.map((workbook) => workbook.fileName);
-      const searchTerm = reportSearch.value.trim().toLowerCase();
-      const selectedStatus = statusFilter.value;
-      const rows = report.detailedResults.filter((row) => {
-        const searchableText = [
-          row.rowNumber,
-          ...Object.values(row.values || {}),
-          row.overallStatus,
-          row.remarks,
-          ...Object.values(row.statuses)
-        ].join(' ').toLowerCase();
+      if (!report) {
+        return;
+      }
 
-        const statusMatches = selectedStatus === 'Duplicate'
-          ? Object.values(row.statuses).some((status) => String(status).includes('Duplicate'))
-          : !selectedStatus || row.overallStatus === selectedStatus;
-
-        return statusMatches
-          && (!searchTerm || searchableText.includes(searchTerm));
-      });
+      const filteredRows = getFilteredRows(report);
+      const sortedRows = sortRows(filteredRows);
+      const totalPages = Math.max(1, Math.ceil(sortedRows.length / pageSize));
+      currentPage = Math.min(currentPage, totalPages);
+      const start = (currentPage - 1) * pageSize;
+      const pageRows = sortedRows.slice(start, start + pageSize);
 
       comparePreviewTable.innerHTML = '';
 
       const thead = document.createElement('thead');
       const headerRow = document.createElement('tr');
-      const headers = ['Row', ...workbookNames.flatMap((workbookName) => [
-        `${workbookName} Value`,
-        `${workbookName} Status`
-      ]), 'Overall Status', 'Remarks'];
+      const headers = [
+        ['key', 'Key'],
+        ['status', 'Status'],
+        ['result', 'Result'],
+        ['details', 'Details']
+      ];
 
-      headers.forEach((header) => {
+      headers.forEach(([column, label]) => {
         const th = document.createElement('th');
-        th.textContent = header;
+        th.textContent = sortState.column === column ? `${label} ${sortState.direction === 'asc' ? 'up' : 'down'}` : label;
+
+        if (column !== 'details') {
+          th.className = 'sortable';
+          th.addEventListener('click', () => updateSort(column));
+        }
+
         headerRow.appendChild(th);
       });
       thead.appendChild(headerRow);
       comparePreviewTable.appendChild(thead);
 
       const tbody = document.createElement('tbody');
-      rows.forEach((row) => {
+      pageRows.forEach((record) => {
         const tr = document.createElement('tr');
-        appendCell(tr, row.rowNumber);
-        workbookNames.forEach((workbookName) => {
-          appendCell(tr, (row.values || {})[workbookName] || '');
-          appendCell(tr, row.statuses[workbookName] || 'Missing', row.statuses[workbookName]);
+        appendCell(tr, record.key);
+        appendCell(tr, record.overallStatus, record.overallStatus);
+        appendCell(tr, record.result);
+
+        const detailsCell = document.createElement('td');
+        const expandButton = document.createElement('button');
+        expandButton.type = 'button';
+        expandButton.className = 'remove-file';
+        expandButton.textContent = expandedKey === record.key ? 'Hide' : 'View';
+        expandButton.addEventListener('click', () => {
+          expandedKey = expandedKey === record.key ? null : record.key;
+          renderComparisonRows(report);
         });
-        appendCell(tr, row.overallStatus, row.overallStatus);
-        appendCell(tr, row.remarks);
+        detailsCell.appendChild(expandButton);
+        tr.appendChild(detailsCell);
         tbody.appendChild(tr);
+
+        if (expandedKey === record.key) {
+          const detailRow = document.createElement('tr');
+          detailRow.className = 'details-row';
+          const detailCell = document.createElement('td');
+          detailCell.colSpan = 4;
+          detailCell.appendChild(renderRecordDetails(record, report));
+          detailRow.appendChild(detailCell);
+          tbody.appendChild(detailRow);
+        }
       });
 
-      if (rows.length === 0) {
+      if (pageRows.length === 0) {
         const tr = document.createElement('tr');
         const td = document.createElement('td');
-        td.colSpan = workbookNames.length * 2 + 3;
+        td.colSpan = 4;
         td.textContent = 'No report rows match the current filters.';
         tr.appendChild(td);
         tbody.appendChild(tr);
       }
 
       comparePreviewTable.appendChild(tbody);
+      pageStatus.textContent = `Page ${currentPage} of ${totalPages} - ${filteredRows.length} record${filteredRows.length === 1 ? '' : 's'}`;
+      prevPage.disabled = currentPage <= 1;
+      nextPage.disabled = currentPage >= totalPages;
+    }
+
+    function getFilteredRows(report) {
+      const searchTerm = reportSearch.value.trim().toLowerCase();
+      const selectedStatus = statusFilter.value;
+      const selectedColumn = columnFilter.value;
+
+      return report.recordComparison.filter((record) => {
+        const visibleFields = selectedColumn
+          ? record.fields.filter((field) => field.column === selectedColumn)
+          : record.fields;
+        const searchableText = [
+          record.key,
+          record.overallStatus,
+          record.result,
+          ...visibleFields.flatMap((field) => [
+            field.column,
+            field.status,
+            ...Object.values(field.values || {})
+          ])
+        ].join(' ').toLowerCase();
+        const statusMatches = !selectedStatus
+          || record.overallStatus === selectedStatus
+          || visibleFields.some((field) => field.status === selectedStatus);
+        const columnMatches = !selectedColumn || visibleFields.length > 0;
+
+        return statusMatches
+          && columnMatches
+          && (!searchTerm || searchableText.includes(searchTerm));
+      });
+    }
+
+    function sortRows(rows) {
+      return [...rows].sort((firstRow, secondRow) => {
+        const firstValue = getSortValue(firstRow, sortState.column);
+        const secondValue = getSortValue(secondRow, sortState.column);
+        const comparison = String(firstValue).localeCompare(String(secondValue), undefined, {
+          numeric: true,
+          sensitivity: 'base'
+        });
+
+        return sortState.direction === 'asc' ? comparison : -comparison;
+      });
+    }
+
+    function getSortValue(record, column) {
+      if (column === 'status') {
+        return record.overallStatus;
+      }
+
+      if (column === 'result') {
+        return record.result;
+      }
+
+      return record.key;
+    }
+
+    function updateSort(column) {
+      if (sortState.column === column) {
+        sortState.direction = sortState.direction === 'asc' ? 'desc' : 'asc';
+      } else {
+        sortState = { column, direction: 'asc' };
+      }
+
+      renderComparisonRows(comparisonReport);
+    }
+
+    function renderRecordDetails(record, report) {
+      const grid = document.createElement('div');
+      grid.className = 'detail-grid';
+
+      const keyCard = document.createElement('div');
+      keyCard.className = 'detail-card';
+      keyCard.innerHTML = `<strong>Record Key</strong><div>${escapeHtml(record.key)}</div>`;
+      grid.appendChild(keyCard);
+
+      record.fields.forEach((field) => {
+        const card = document.createElement('div');
+        card.className = 'detail-card';
+        const valuesHtml = report.workbooks.map((workbook) => (
+          `<div><strong>${escapeHtml(workbook.fileName)}</strong>${escapeHtml(field.values[workbook.fileName] || '')}</div>`
+        )).join('');
+        card.innerHTML = `
+          <strong>${escapeHtml(field.column)} - <span class="${getStatusClass(field.status)}">${escapeHtml(field.status)}</span></strong>
+          ${valuesHtml}
+        `;
+        grid.appendChild(card);
+      });
+
+      return grid;
     }
 
     function appendCell(row, value, status) {
@@ -1061,26 +1389,26 @@
     }
 
     function getStatusClass(status) {
-      const normalizedStatus = String(status).toLowerCase();
+      const normalizedStatus = String(status).toLowerCase().replace(/\s+/g, '-');
 
       if (normalizedStatus.includes('duplicate')) {
-        return 'status-duplicate';
+        return 'status-duplicate-key';
       }
 
-      if (normalizedStatus.includes('unmatched')) {
-        return 'status-unmatched';
+      if (normalizedStatus.includes('mismatch')) {
+        return 'status-mismatch';
       }
 
       if (normalizedStatus.includes('missing')) {
         return 'status-missing';
       }
 
-      if (normalizedStatus.includes('empty')) {
-        return 'status-empty';
+      if (normalizedStatus.includes('blank')) {
+        return 'status-blank';
       }
 
-      if (normalizedStatus.includes('matched')) {
-        return 'status-matched';
+      if (normalizedStatus.includes('match')) {
+        return 'status-match';
       }
 
       return '';
@@ -1093,6 +1421,27 @@
       comparePreviewSection.classList.remove('visible');
       compareDownloadButton.href = '#';
       compareDownloadButton.classList.remove('visible');
+      pageStatus.textContent = '';
+    }
+
+    function setCompareMessage(text, success) {
+      compareMessage.textContent = text;
+      compareMessage.classList.toggle('success', Boolean(success));
+    }
+
+    function setStep(activeStep) {
+      document.querySelectorAll('.step').forEach((step, index) => {
+        step.classList.toggle('active', index + 1 <= activeStep);
+      });
+    }
+
+    function escapeHtml(value) {
+      return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
     }
   </script>
 </body>
