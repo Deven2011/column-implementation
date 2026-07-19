@@ -1,4 +1,31 @@
+const fs = require('fs');
+const path = require('path');
 const XLSX = require('xlsx');
+
+const SUPPORTED_UPLOAD_EXTENSIONS = ['.xlsx', '.csv'];
+
+function isSupportedUpload(fileName) {
+  return SUPPORTED_UPLOAD_EXTENSIONS.includes(path.extname(fileName || '').toLowerCase());
+}
+
+function getSupportedUploadLabel() {
+  return '.xlsx or .csv';
+}
+
+function readWorkbookFromUpload(file) {
+  const extension = path.extname(file.originalname || '').toLowerCase();
+
+  if (extension === '.csv') {
+    const csvText = fs.readFileSync(file.path, 'utf8');
+    return XLSX.read(csvText, {
+      type: 'string',
+      raw: false,
+      cellDates: true
+    });
+  }
+
+  return XLSX.readFile(file.path, { cellDates: true });
+}
 
 function parseJsonField(value, fallback) {
   if (!value) {
@@ -108,9 +135,12 @@ module.exports = {
   displayCompositeKey,
   findDuplicates,
   getCellDisplayValue,
+  getSupportedUploadLabel,
   getWorksheetRange,
   isBlankRow,
+  isSupportedUpload,
   isFormulaCell,
   normalizeValue,
-  parseJsonField
+  parseJsonField,
+  readWorkbookFromUpload
 };

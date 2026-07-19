@@ -1,4 +1,3 @@
-const XLSX = require('xlsx');
 const { analyzeWorksheetHeaders } = require('./comparisonValidator');
 const {
   buildCompositeKey,
@@ -7,11 +6,12 @@ const {
   getWorksheetRange,
   isBlankRow,
   isFormulaCell,
-  normalizeValue
+  normalizeValue,
+  readWorkbookFromUpload
 } = require('./comparisonUtils');
 
 function analyzeWorkbookFile(file) {
-  const workbook = XLSX.readFile(file.path, { cellDates: true });
+  const workbook = readWorkbookFromUpload(file);
 
   if (workbook.SheetNames.length === 0) {
     throw new Error(`${file.originalname} does not contain any sheets.`);
@@ -31,8 +31,16 @@ function analyzeWorkbookFile(file) {
   };
 }
 
-function indexWorkbook({ file, sheetName, keyColumns, comparisonColumns, options }) {
-  const workbook = XLSX.readFile(file.path, { cellDates: true });
+function indexWorkbook({
+  file,
+  sheetName,
+  keyColumns,
+  keyColumnMappings,
+  comparisonColumns,
+  comparisonColumnMappings,
+  options
+}) {
+  const workbook = readWorkbookFromUpload(file);
   const selectedSheet = sheetName || workbook.SheetNames[0];
   const worksheet = workbook.Sheets[selectedSheet];
 
@@ -53,8 +61,18 @@ function indexWorkbook({ file, sheetName, keyColumns, comparisonColumns, options
     headerIndexes.set(header, range.s.c + offset);
   });
 
-  const missingKeyColumns = keyColumns.filter((column) => !headerIndexes.has(column));
-  const missingComparisonColumns = comparisonColumns.filter((column) => !headerIndexes.has(column));
+  const resolvedKeyMappings = keyColumnMappings && keyColumnMappings.length > 0
+    ? keyColumnMappings
+    : keyColumns.map((column) => ({ logicalName: column, sourceColumn: column }));
+  const resolvedComparisonMappings = comparisonColumnMappings && comparisonColumnMappings.length > 0
+    ? comparisonColumnMappings
+    : comparisonColumns.map((column) => ({ logicalName: column, sourceColumn: column }));
+  const missingKeyColumns = resolvedKeyMappings
+    .map((mapping) => mapping.sourceColumn)
+    .filter((column) => !headerIndexes.has(column));
+  const missingComparisonColumns = resolvedComparisonMappings
+    .map((mapping) => mapping.sourceColumn)
+    .filter((column) => !headerIndexes.has(column));
 
   if (missingKeyColumns.length > 0) {
     throw new Error(`${file.originalname}: missing key column(s): ${missingKeyColumns.join(', ')}`);
@@ -99,11 +117,11 @@ function indexWorkbook({ file, sheetName, keyColumns, comparisonColumns, options
       continue;
     }
 
-    const keyDisplayParts = keyColumns.map((column) =>
-      String(getCellDisplayValue(worksheet, rowIndex, headerIndexes.get(column)) || '').trim()
+    const keyDisplayParts = resolvedKeyMappings.map((mapping) =>
+      String(getCellDisplayValue(worksheet, rowIndex, headerIndexes.get(mapping.sourceColumn)) || '').trim()
     );
-    const keyNormalizedParts = keyColumns.map((column) =>
-      normalizeValue(getCellDisplayValue(worksheet, rowIndex, headerIndexes.get(column)), options)
+    const keyNormalizedParts = resolvedKeyMappings.map((mapping) =>
+      normalizeValue(getCellDisplayValue(worksheet, rowIndex, headerIndexes.get(mapping.sourceColumn)), options)
     );
 
     if (keyNormalizedParts.some((part) => part === '')) {
@@ -119,24 +137,25 @@ function indexWorkbook({ file, sheetName, keyColumns, comparisonColumns, options
     const comparisonValues = {};
     const normalizedComparisonValues = {};
 
-    comparisonColumns.forEach((column) => {
-      const columnIndex = headerIndexes.get(column);
+    resolvedComparisonMappings.forEach((mapping) => {
+      const columnIndex = headerIndexes.get(mapping.sourceColumn);
       const value = getCellDisplayValue(worksheet, rowIndex, columnIndex);
 
       if (isFormulaCell(worksheet, rowIndex, columnIndex)) {
         formulaCellsEvaluated += 1;
       }
 
-      comparisonValues[column] = value;
-      normalizedComparisonValues[column] = normalizeValue(value, options);
+      comparisonValues[mapping.logicalName] = value;
+      normalizedComparisonValues[mapping.logicalName] = normalizeValue(value, options);
 
-      if (normalizedComparisonValues[column] === '') {
+      if (normalizedComparisonValues[mapping.logicalName] === '') {
         blankComparisonValues.push({
           workbook: file.originalname,
           sheet: selectedSheet,
           rowNumber,
           key: displayCompositeKey(keyDisplayParts),
-          column
+          column: mapping.logicalName,
+          sourceColumn: mapping.sourceColumn
         });
       }
     });
@@ -148,8 +167,8 @@ function indexWorkbook({ file, sheetName, keyColumns, comparisonColumns, options
       rowNumber,
       key,
       keyDisplay: displayCompositeKey(keyDisplayParts),
-      keyValues: keyColumns.reduce((values, column, columnIndex) => {
-        values[column] = keyDisplayParts[columnIndex];
+      keyValues: resolvedKeyMappings.reduce((values, mapping, columnIndex) => {
+        values[mapping.logicalName] = keyDisplayParts[columnIndex];
         return values;
       }, {}),
       values: comparisonValues,
@@ -208,6 +227,14 @@ function indexWorkbook({ file, sheetName, keyColumns, comparisonColumns, options
     sheetName: selectedSheet,
     headers: headerAnalysis.headers,
     rowsProcessed: rowEntries.length,
+    keySourceColumns: resolvedKeyMappings.reduce((columns, mapping) => {
+      columns[mapping.logicalName] = mapping.sourceColumn;
+      return columns;
+    }, {}),
+    comparisonSourceColumns: resolvedComparisonMappings.reduce((columns, mapping) => {
+      columns[mapping.logicalName] = mapping.sourceColumn;
+      return columns;
+    }, {}),
     keyMap,
     duplicateKeys,
     blankKeys,
@@ -299,6 +326,10 @@ function compareIndexedWorkbooks(indexedWorkbooks, { keyColumns, comparisonColum
       return {
         column,
         values,
+        sourceColumns: workbookEntries.reduce((columns, item) => {
+          columns[item.workbook.fileName] = item.workbook.comparisonSourceColumns[column] || column;
+          return columns;
+        }, {}),
         status
       };
     });
@@ -369,7 +400,9 @@ function compareIndexedWorkbooks(indexedWorkbooks, { keyColumns, comparisonColum
     workbooks: indexedWorkbooks.map((workbook) => ({
       fileName: workbook.fileName,
       sheetName: workbook.sheetName,
-      rowsProcessed: workbook.rowsProcessed
+      rowsProcessed: workbook.rowsProcessed,
+      keySourceColumns: workbook.keySourceColumns,
+      comparisonSourceColumns: workbook.comparisonSourceColumns
     })),
     summary: {
       filesCompared: indexedWorkbooks.length,
@@ -412,6 +445,10 @@ function buildSkippedRecord({ keyDisplay, keyColumns, comparisonColumns, workboo
       values: workbookEntries.reduce((values, item) => {
         values[item.workbook.fileName] = item.entries.map((entry) => entry.values[column]).join(' | ');
         return values;
+      }, {}),
+      sourceColumns: workbookEntries.reduce((columns, item) => {
+        columns[item.workbook.fileName] = item.workbook.comparisonSourceColumns[column] || column;
+        return columns;
       }, {}),
       status: reason
     })),

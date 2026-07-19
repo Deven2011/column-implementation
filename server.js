@@ -6,6 +6,11 @@ const multer = require('multer');
 const XLSX = require('xlsx');
 const ComparisonService = require('./comparison/comparisonService');
 const createComparisonRouter = require('./comparison/comparisonRoutes');
+const {
+  getSupportedUploadLabel,
+  isSupportedUpload,
+  readWorkbookFromUpload
+} = require('./comparison/comparisonUtils');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -20,8 +25,8 @@ const upload = multer({
     fileSize: MAX_UPLOAD_SIZE_BYTES
   },
   fileFilter: (req, file, cb) => {
-    if (path.extname(file.originalname).toLowerCase() !== '.xlsx') {
-      return cb(new Error('Only .xlsx Excel files are allowed.'));
+    if (!isSupportedUpload(file.originalname)) {
+      return cb(new Error(`Only ${getSupportedUploadLabel()} files are allowed.`));
     }
 
     cb(null, true);
@@ -39,10 +44,10 @@ app.get('/', (req, res) => {
 app.post('/headers', upload.single('excelFile'), async (req, res) => {
   try {
     if (!req.file) {
-      return res.status(400).json({ error: 'Please choose an .xlsx file first.' });
+      return res.status(400).json({ error: `Please choose a ${getSupportedUploadLabel()} file first.` });
     }
 
-    const workbook = XLSX.readFile(req.file.path);
+    const workbook = readWorkbookFromUpload(req.file);
     const sheetNames = workbook.SheetNames;
     const selectedSheetName = req.body.sheetName || sheetNames[0];
 
@@ -76,7 +81,7 @@ app.post('/headers', upload.single('excelFile'), async (req, res) => {
       headers
     });
   } catch (error) {
-    res.status(400).json({ error: error.message || 'Could not read headers from the Excel file.' });
+    res.status(400).json({ error: error.message || 'Could not read headers from the uploaded file.' });
   } finally {
     cleanupFile(req.file && req.file.path);
   }
@@ -87,7 +92,7 @@ app.post('/upload', upload.single('excelFile'), async (req, res) => {
 
   try {
     if (!req.file) {
-      return res.status(400).send('Please upload an .xlsx file.');
+      return res.status(400).send(`Please upload a ${getSupportedUploadLabel()} file.`);
     }
 
     const columnOrderText = req.body.columnOrder || '';
@@ -106,7 +111,7 @@ app.post('/upload', upload.single('excelFile'), async (req, res) => {
       return res.status(400).send(`Duplicate column headers in your order: ${duplicateSelectedHeaders.join(', ')}`);
     }
 
-    const workbook = XLSX.readFile(req.file.path);
+    const workbook = readWorkbookFromUpload(req.file);
     const sheetNames = workbook.SheetNames;
     const selectedSheetName = req.body.sheetName || sheetNames[0];
 
@@ -190,7 +195,7 @@ app.post('/upload', upload.single('excelFile'), async (req, res) => {
     cleanupFile(req.file && req.file.path);
     cleanupFile(outputPath);
 
-    res.status(400).send(error.message || 'Something went wrong while processing the Excel file.');
+    res.status(400).send(error.message || 'Something went wrong while processing the uploaded file.');
   }
 });
 
@@ -225,7 +230,7 @@ app.use((error, req, res, next) => {
   };
 
   if (error instanceof multer.MulterError && error.code === 'LIMIT_FILE_SIZE') {
-    return sendError(400, 'The uploaded file is too large. Please upload an .xlsx file under 25 MB.');
+    return sendError(400, `The uploaded file is too large. Please upload a ${getSupportedUploadLabel()} file under 25 MB.`);
   }
 
   if (error instanceof multer.MulterError || error.message) {

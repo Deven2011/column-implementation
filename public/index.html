@@ -338,6 +338,38 @@
       margin-bottom: 18px;
     }
 
+    .mapping-table {
+      width: 100%;
+      margin-bottom: 14px;
+      border-collapse: collapse;
+    }
+
+    .mapping-table select,
+    .mapping-table input {
+      margin-bottom: 0;
+    }
+
+    .field-heading {
+      display: grid;
+      grid-template-columns: 1fr auto;
+      gap: 10px;
+      align-items: end;
+      margin-bottom: 10px;
+    }
+
+    .secondary-button {
+      width: auto;
+      margin: 0;
+      padding: 10px 12px;
+      border: 1px solid #b8c0cc;
+      border-radius: 6px;
+      background: #ffffff;
+      color: #1f2937;
+      cursor: pointer;
+      font: inherit;
+      font-weight: 700;
+    }
+
     .stats-grid {
       display: grid;
       grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
@@ -446,7 +478,7 @@
 <body>
   <main>
     <h1>Excel Workbook Tools</h1>
-    <p>Reorder Excel columns or compare records across workbooks, preview the result in the browser, and download only when you choose to.</p>
+    <p>Reorder Excel or CSV columns, compare records across workbooks, preview the result in the browser, and download only when you choose to.</p>
 
     <nav class="tabs" aria-label="Workbook tools">
       <button class="tab-button active" type="button" data-target="reorderWorkflow">Reorder Columns</button>
@@ -456,7 +488,7 @@
     <section id="reorderWorkflow" class="workflow active">
       <form id="uploadForm">
         <label for="excelFile">Excel file</label>
-        <input id="excelFile" name="excelFile" type="file" accept=".xlsx" required>
+        <input id="excelFile" name="excelFile" type="file" accept=".xlsx,.csv" required>
 
         <section id="sheetSection" class="header-section" aria-live="polite">
           <label for="sheetName">Excel sheet</label>
@@ -506,21 +538,26 @@
 
       <form id="compareForm">
         <label for="compareFiles">Excel workbooks</label>
-        <input id="compareFiles" name="excelFiles" type="file" accept=".xlsx" multiple>
+        <input id="compareFiles" name="excelFiles" type="file" accept=".xlsx,.csv" multiple>
         <div id="selectedCompareFiles" class="selected-files" aria-live="polite"></div>
 
         <div id="compareWorkbooks" class="compare-workbooks"></div>
 
         <section class="compare-panel">
-          <h3>Key Columns</h3>
-          <p class="muted">Choose one or more columns that uniquely identify a record. Composite keys are supported.</p>
-          <div id="keyColumnOptions" class="check-grid"></div>
+          <h3>Key Column Mapping</h3>
+          <p class="muted">Map each workbook's key column to the same logical record key.</p>
+          <div id="keyMappingPanel"></div>
         </section>
 
         <section class="compare-panel">
-          <h3>Comparison Columns</h3>
-          <p class="muted">Choose one or more fields to reconcile for every matched key.</p>
-          <div id="comparisonColumnOptions" class="check-grid"></div>
+          <div class="field-heading">
+            <div>
+              <h3>Comparison Field Mapping</h3>
+              <p class="muted">Define logical fields, then map each workbook's source column for that field.</p>
+            </div>
+            <button id="addComparisonField" class="secondary-button" type="button">Add Comparison Field</button>
+          </div>
+          <div id="comparisonMappingPanel"></div>
         </section>
 
         <section class="compare-panel">
@@ -610,8 +647,9 @@
     const compareFiles = document.getElementById('compareFiles');
     const selectedCompareFiles = document.getElementById('selectedCompareFiles');
     const compareWorkbooks = document.getElementById('compareWorkbooks');
-    const keyColumnOptions = document.getElementById('keyColumnOptions');
-    const comparisonColumnOptions = document.getElementById('comparisonColumnOptions');
+    const keyMappingPanel = document.getElementById('keyMappingPanel');
+    const comparisonMappingPanel = document.getElementById('comparisonMappingPanel');
+    const addComparisonField = document.getElementById('addComparisonField');
     const ignoreWhitespace = document.getElementById('ignoreWhitespace');
     const ignoreCase = document.getElementById('ignoreCase');
     const treatNumbersAsTextEqual = document.getElementById('treatNumbersAsTextEqual');
@@ -636,6 +674,8 @@
     let comparisonMetadata = [];
     let comparisonReport = null;
     let selectedComparisonFiles = [];
+    let comparisonFields = [{ id: 1, name: 'Transaction ID' }];
+    let nextComparisonFieldId = 2;
     let expandedKey = null;
     let currentPage = 1;
     let sortState = { column: 'key', direction: 'asc' };
@@ -905,8 +945,8 @@
       comparisonUploadId = null;
       comparisonMetadata = [];
       compareWorkbooks.innerHTML = '';
-      keyColumnOptions.innerHTML = '';
-      comparisonColumnOptions.innerHTML = '';
+      keyMappingPanel.innerHTML = '';
+      comparisonMappingPanel.innerHTML = '';
       clearComparisonPreview();
       setCompareMessage('', false);
       setStep(1);
@@ -943,7 +983,7 @@
         comparisonUploadId = data.uploadId;
         comparisonMetadata = data.workbooks;
         renderComparisonControls();
-        setCompareMessage('Choose sheets, key columns, and comparison columns.', true);
+        setCompareMessage('Choose sheets, key mappings, and comparison field mappings.', true);
         setStep(3);
       } catch (error) {
         setCompareMessage('Could not read comparison workbooks. Please check that the server is running.', false);
@@ -979,7 +1019,7 @@
           workbookSheetSelect.appendChild(option);
         });
 
-        workbookSheetSelect.addEventListener('change', renderCommonColumnOptions);
+        workbookSheetSelect.addEventListener('change', renderMappingControls);
         panel.appendChild(workbookSheetSelect);
 
         const warning = document.createElement('p');
@@ -991,25 +1031,167 @@
         compareWorkbooks.appendChild(panel);
       });
 
-      renderCommonColumnOptions();
+      comparisonFields = buildDefaultComparisonFields();
+      renderMappingControls();
     }
 
-    function renderCommonColumnOptions() {
-      const previousKeys = getCheckedValues('key-column');
-      const previousComparisons = getCheckedValues('comparison-column');
+    addComparisonField.addEventListener('click', () => {
+      comparisonFields.push({
+        id: nextComparisonFieldId,
+        name: `Field ${nextComparisonFieldId}`
+      });
+      nextComparisonFieldId += 1;
+      renderMappingControls();
+    });
+
+    function renderMappingControls() {
+      renderKeyMappings();
+      renderComparisonMappings();
+      renderWorkbookWarnings();
+      renderColumnFilterOptions();
+    }
+
+    function renderKeyMappings() {
+      keyMappingPanel.innerHTML = '';
+      const table = createMappingTable(['Workbook', 'Selected Key Column']);
+
+      comparisonMetadata.forEach((workbook) => {
+        const row = document.createElement('tr');
+        appendTextCell(row, workbook.fileName);
+        const selectCell = document.createElement('td');
+        const select = createColumnSelect(workbook, `keyMapping${workbook.index}`);
+        select.className = 'key-mapping';
+        select.dataset.workbookIndex = workbook.index;
+        select.value = select.value || firstLikelyHeader(workbook, ['roll', 'student', 'registration', 'employee', 'invoice', 'id']);
+        selectCell.appendChild(select);
+        row.appendChild(selectCell);
+        table.querySelector('tbody').appendChild(row);
+      });
+
+      keyMappingPanel.appendChild(table);
+    }
+
+    function renderComparisonMappings() {
+      comparisonMappingPanel.innerHTML = '';
+
+      comparisonFields.forEach((field, fieldIndex) => {
+        const panel = document.createElement('section');
+        panel.className = 'workbook-panel';
+
+        const heading = document.createElement('div');
+        heading.className = 'field-heading';
+
+        const nameInput = document.createElement('input');
+        nameInput.type = 'text';
+        nameInput.value = field.name;
+        nameInput.dataset.fieldId = field.id;
+        nameInput.className = 'comparison-field-name';
+        nameInput.setAttribute('aria-label', 'Logical comparison field name');
+        nameInput.addEventListener('input', () => {
+          field.name = nameInput.value;
+          renderColumnFilterOptions();
+        });
+        heading.appendChild(nameInput);
+
+        const removeButton = document.createElement('button');
+        removeButton.type = 'button';
+        removeButton.className = 'secondary-button';
+        removeButton.textContent = 'Delete';
+        removeButton.disabled = comparisonFields.length === 1;
+        removeButton.addEventListener('click', () => {
+          comparisonFields = comparisonFields.filter((item) => item.id !== field.id);
+          renderMappingControls();
+        });
+        heading.appendChild(removeButton);
+        panel.appendChild(heading);
+
+        const table = createMappingTable(['Workbook', 'Selected Source Column']);
+        comparisonMetadata.forEach((workbook) => {
+          const row = document.createElement('tr');
+          appendTextCell(row, workbook.fileName);
+          const selectCell = document.createElement('td');
+          const select = createColumnSelect(workbook, `comparisonField${field.id}Workbook${workbook.index}`);
+          select.className = 'comparison-mapping';
+          select.dataset.fieldId = field.id;
+          select.dataset.workbookIndex = workbook.index;
+          select.value = select.value || suggestedComparisonColumn(workbook, field, fieldIndex);
+          selectCell.appendChild(select);
+          row.appendChild(selectCell);
+          table.querySelector('tbody').appendChild(row);
+        });
+
+        panel.appendChild(table);
+        comparisonMappingPanel.appendChild(panel);
+      });
+    }
+
+    function createMappingTable(headers) {
+      const table = document.createElement('table');
+      table.className = 'mapping-table';
+      const thead = document.createElement('thead');
+      const headerRow = document.createElement('tr');
+      headers.forEach((header) => {
+        const th = document.createElement('th');
+        th.textContent = header;
+        headerRow.appendChild(th);
+      });
+      thead.appendChild(headerRow);
+      table.appendChild(thead);
+      table.appendChild(document.createElement('tbody'));
+      return table;
+    }
+
+    function appendTextCell(row, text) {
+      const cell = document.createElement('td');
+      cell.textContent = text;
+      row.appendChild(cell);
+    }
+
+    function createColumnSelect(workbook, id) {
+      const select = document.createElement('select');
+      select.id = id;
+      const headers = getWorkbookHeaders(workbook);
+      const blankOption = document.createElement('option');
+      blankOption.value = '';
+      blankOption.textContent = 'Select column';
+      select.appendChild(blankOption);
+
+      headers.forEach((header) => {
+        const option = document.createElement('option');
+        option.value = header;
+        option.textContent = header;
+        select.appendChild(option);
+      });
+
+      return select;
+    }
+
+    function getWorkbookHeaders(workbook) {
+      const selectedSheet = document.getElementById(`compareSheet${workbook.index}`)?.value || workbook.selectedSheet;
+      const sheetInfo = workbook.headersBySheet[selectedSheet] || { headers: [] };
+
+      return [...(sheetInfo.headers || [])].sort((firstHeader, secondHeader) =>
+        firstHeader.localeCompare(secondHeader, undefined, { sensitivity: 'base' })
+      );
+    }
+
+    function buildDefaultComparisonFields() {
       const commonHeaders = getCommonHeaders();
 
-      renderCheckboxList(keyColumnOptions, commonHeaders, 'key-column', previousKeys);
-      renderCheckboxList(comparisonColumnOptions, commonHeaders, 'comparison-column', previousComparisons);
-      renderWorkbookWarnings();
+      if (commonHeaders.length > 0) {
+        nextComparisonFieldId = commonHeaders.length + 1;
+        return commonHeaders.slice(0, 3).map((header, index) => ({
+          id: index + 1,
+          name: header
+        }));
+      }
+
+      nextComparisonFieldId = 2;
+      return [{ id: 1, name: 'Transaction ID' }];
     }
 
     function getCommonHeaders() {
-      const headerSets = comparisonMetadata.map((workbook) => {
-        const selectedSheet = document.getElementById(`compareSheet${workbook.index}`)?.value || workbook.selectedSheet;
-        const sheetInfo = workbook.headersBySheet[selectedSheet] || { headers: [] };
-        return new Set(sheetInfo.headers || []);
-      });
+      const headerSets = comparisonMetadata.map((workbook) => new Set(getWorkbookHeaders(workbook)));
 
       if (headerSets.length === 0) {
         return [];
@@ -1020,36 +1202,30 @@
         .sort((firstHeader, secondHeader) => firstHeader.localeCompare(secondHeader, undefined, { sensitivity: 'base' }));
     }
 
-    function renderCheckboxList(container, headers, className, previouslyChecked) {
-      container.innerHTML = '';
+    function firstLikelyHeader(workbook, tokens) {
+      const headers = getWorkbookHeaders(workbook);
+      const found = headers.find((header) =>
+        tokens.some((token) => header.toLowerCase().includes(token))
+      );
 
-      if (headers.length === 0) {
-        const empty = document.createElement('p');
-        empty.className = 'muted';
-        empty.textContent = 'No shared valid headers are available across the selected sheets.';
-        container.appendChild(empty);
-        return;
+      return found || headers[0] || '';
+    }
+
+    function suggestedComparisonColumn(workbook, field, fieldIndex) {
+      const headers = getWorkbookHeaders(workbook);
+      const exact = headers.find((header) => header.toLowerCase() === String(field.name || '').toLowerCase());
+
+      if (exact) {
+        return exact;
       }
 
-      headers.forEach((header) => {
-        const label = document.createElement('label');
-        label.className = 'check-option';
+      const compactName = String(field.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+      const fuzzy = headers.find((header) =>
+        header.toLowerCase().replace(/[^a-z0-9]/g, '').includes(compactName)
+        || compactName.includes(header.toLowerCase().replace(/[^a-z0-9]/g, ''))
+      );
 
-        const checkbox = document.createElement('input');
-        checkbox.type = 'checkbox';
-        checkbox.className = className;
-        checkbox.value = header;
-        checkbox.checked = previouslyChecked.includes(header);
-        checkbox.addEventListener('change', () => {
-          if (className === 'comparison-column') {
-            renderColumnFilterOptions();
-          }
-        });
-
-        label.appendChild(checkbox);
-        label.appendChild(document.createTextNode(header));
-        container.appendChild(label);
-      });
+      return fuzzy || headers[fieldIndex] || headers[0] || '';
     }
 
     function renderWorkbookWarnings() {
@@ -1079,16 +1255,16 @@
       }
 
       const sheetSelections = Array.from(document.querySelectorAll('.compare-sheet')).map((select) => select.value);
-      const keyColumns = getCheckedValues('key-column');
-      const comparisonColumns = getCheckedValues('comparison-column');
+      const keyMappings = collectKeyMappings();
+      const comparisonMappings = collectComparisonMappings();
 
-      if (keyColumns.length === 0) {
-        setCompareMessage('Select at least one key column.', false);
+      if (keyMappings.some((mapping) => !mapping.column)) {
+        setCompareMessage('Select a key column for every workbook.', false);
         return;
       }
 
-      if (comparisonColumns.length === 0) {
-        setCompareMessage('Select at least one comparison column.', false);
+      if (comparisonMappings.length === 0 || comparisonMappings.some((field) => !field.name || field.mappings.some((mapping) => !mapping.column))) {
+        setCompareMessage('Name every comparison field and select a source column for every workbook.', false);
         return;
       }
 
@@ -1106,8 +1282,8 @@
           body: JSON.stringify({
             uploadId: comparisonUploadId,
             sheetSelections,
-            keyColumns,
-            comparisonColumns,
+            keyMappings,
+            comparisonMappings,
             options: {
               ignoreWhitespace: ignoreWhitespace.checked,
               ignoreCase: ignoreCase.checked,
@@ -1160,15 +1336,28 @@
       renderComparisonRows(comparisonReport);
     });
 
-    function getCheckedValues(className) {
-      return Array.from(document.querySelectorAll(`.${className}:checked`)).map((checkbox) => checkbox.value);
+    function collectKeyMappings() {
+      return Array.from(document.querySelectorAll('.key-mapping')).map((select) => ({
+        workbookIndex: Number(select.dataset.workbookIndex),
+        column: select.value
+      }));
+    }
+
+    function collectComparisonMappings() {
+      return comparisonFields.map((field) => ({
+        name: String(field.name || '').trim(),
+        mappings: Array.from(document.querySelectorAll(`.comparison-mapping[data-field-id="${field.id}"]`)).map((select) => ({
+          workbookIndex: Number(select.dataset.workbookIndex),
+          column: select.value
+        }))
+      }));
     }
 
     function renderColumnFilterOptions() {
       const selected = columnFilter.value;
       const columns = comparisonReport
         ? comparisonReport.comparisonColumns
-        : getCheckedValues('comparison-column');
+        : comparisonFields.map((field) => String(field.name || '').trim()).filter(Boolean);
 
       columnFilter.innerHTML = '<option value="">All comparison columns</option>';
       columns.forEach((column) => {
@@ -1365,7 +1554,7 @@
         const card = document.createElement('div');
         card.className = 'detail-card';
         const valuesHtml = report.workbooks.map((workbook) => (
-          `<div><strong>${escapeHtml(workbook.fileName)}</strong>${escapeHtml(field.values[workbook.fileName] || '')}</div>`
+          `<div><strong>${escapeHtml(workbook.fileName)} (${escapeHtml((field.sourceColumns || {})[workbook.fileName] || field.column)})</strong>${escapeHtml(field.values[workbook.fileName] || '')}</div>`
         )).join('');
         card.innerHTML = `
           <strong>${escapeHtml(field.column)} - <span class="${getStatusClass(field.status)}">${escapeHtml(field.status)}</span></strong>

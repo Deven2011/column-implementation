@@ -4,7 +4,7 @@ const XLSX = require('xlsx');
 const { analyzeWorkbookFile, compareIndexedWorkbooks, indexWorkbook } = require('./comparisonEngine');
 const { createComparisonWorkbook } = require('./comparisonExport');
 const { cleanupFile } = require('./comparisonUtils');
-const { validateSelections } = require('./comparisonValidator');
+const { validateMappedSelections, validateSelections } = require('./comparisonValidator');
 
 const UPLOAD_TTL_MS = 30 * 60 * 1000;
 const REPORT_TTL_MS = 30 * 60 * 1000;
@@ -36,7 +36,7 @@ class ComparisonService {
     };
 
     this.uploads.set(uploadId, upload);
-    setTimeout(() => this.cleanupUpload(uploadId), UPLOAD_TTL_MS);
+    unrefTimer(setTimeout(() => this.cleanupUpload(uploadId), UPLOAD_TTL_MS));
 
     return {
       uploadId,
@@ -50,19 +50,33 @@ class ComparisonService {
     };
   }
 
-  analyzeUpload({ uploadId, sheetSelections, keyColumns, comparisonColumns, options }) {
+  analyzeUpload({ uploadId, sheetSelections, keyColumns, comparisonColumns, keyMappings, comparisonMappings, options }) {
     const upload = this.uploads.get(uploadId);
 
     if (!upload) {
       throw new Error('The uploaded comparison files are no longer available. Please upload them again.');
     }
 
-    const validationErrors = validateSelections({
-      workbookAnalyses: upload.workbooks,
-      sheetSelections,
+    const resolvedMappings = resolveComparisonMappings({
+      workbooks: upload.workbooks,
       keyColumns,
-      comparisonColumns
+      comparisonColumns,
+      keyMappings,
+      comparisonMappings
     });
+    const validationErrors = resolvedMappings.isMappedPayload
+      ? validateMappedSelections({
+          workbookAnalyses: upload.workbooks,
+          sheetSelections,
+          keyMappings: resolvedMappings.keyMappings,
+          comparisonMappings: resolvedMappings.comparisonMappings
+        })
+      : validateSelections({
+          workbookAnalyses: upload.workbooks,
+          sheetSelections,
+          keyColumns: resolvedMappings.keyColumns,
+          comparisonColumns: resolvedMappings.comparisonColumns
+        });
 
     if (validationErrors.length > 0) {
       throw new Error(validationErrors.join('\n'));
@@ -73,14 +87,22 @@ class ComparisonService {
       indexWorkbook({
         file,
         sheetName: sheetSelections[index],
-        keyColumns,
-        comparisonColumns,
+        keyColumns: resolvedMappings.keyColumns,
+        keyColumnMappings: [{
+          logicalName: 'Record Key',
+          sourceColumn: resolvedMappings.keyMappings[index].column
+        }],
+        comparisonColumns: resolvedMappings.comparisonColumns,
+        comparisonColumnMappings: resolvedMappings.comparisonMappings.map((field) => ({
+          logicalName: field.name,
+          sourceColumn: field.mappings[index].column
+        })),
         options
       })
     );
     const report = compareIndexedWorkbooks(indexedWorkbooks, {
-      keyColumns,
-      comparisonColumns,
+      keyColumns: resolvedMappings.keyColumns,
+      comparisonColumns: resolvedMappings.comparisonColumns,
       options,
       startedAt
     });
@@ -97,7 +119,7 @@ class ComparisonService {
       filePath,
       createdAt: Date.now()
     });
-    setTimeout(() => this.cleanupReport(reportId), REPORT_TTL_MS);
+    unrefTimer(setTimeout(() => this.cleanupReport(reportId), REPORT_TTL_MS));
     this.cleanupUpload(uploadId);
 
     return {
@@ -147,6 +169,71 @@ class ComparisonService {
 
     cleanupFile(reportEntry.filePath, this.fs);
     this.reports.delete(reportId);
+  }
+}
+
+function resolveComparisonMappings({ workbooks, keyColumns, comparisonColumns, keyMappings, comparisonMappings }) {
+  const isMappedPayload = Array.isArray(keyMappings) || Array.isArray(comparisonMappings);
+  const legacyKeyColumns = Array.isArray(keyColumns) ? keyColumns : [];
+  const legacyComparisonColumns = Array.isArray(comparisonColumns) ? comparisonColumns : [];
+
+  if (isMappedPayload) {
+    const normalizedKeyMappings = (keyMappings || []).map((mapping) => ({
+      workbookIndex: Number(mapping.workbookIndex),
+      column: String(mapping.column || '').trim()
+    }));
+    const normalizedComparisonMappings = (comparisonMappings || []).map((field, fieldIndex) => ({
+      name: String(field.name || `Field ${fieldIndex + 1}`).trim(),
+      mappings: (field.mappings || []).map((mapping) => ({
+        workbookIndex: Number(mapping.workbookIndex),
+        column: String(mapping.column || '').trim()
+      }))
+    }));
+
+    return {
+      isMappedPayload,
+      keyColumns: ['Record Key'],
+      comparisonColumns: normalizedComparisonMappings.map((field) => field.name),
+      keyMappings: orderMappingsByWorkbook(workbooks, normalizedKeyMappings),
+      comparisonMappings: normalizedComparisonMappings.map((field) => ({
+        name: field.name,
+        mappings: orderMappingsByWorkbook(workbooks, field.mappings)
+      }))
+    };
+  }
+
+  return {
+    isMappedPayload,
+    keyColumns: legacyKeyColumns,
+    comparisonColumns: legacyComparisonColumns,
+    keyMappings: workbooks.map((workbook) => ({
+      workbookIndex: workbook.index,
+      column: legacyKeyColumns[0]
+    })),
+    comparisonMappings: legacyComparisonColumns.map((column) => ({
+      name: column,
+      mappings: workbooks.map((workbook) => ({
+        workbookIndex: workbook.index,
+        column
+      }))
+    }))
+  };
+}
+
+function orderMappingsByWorkbook(workbooks, mappings) {
+  return workbooks.map((workbook) => {
+    const mapping = mappings.find((item) => item.workbookIndex === workbook.index);
+
+    return {
+      workbookIndex: workbook.index,
+      column: mapping ? mapping.column : ''
+    };
+  });
+}
+
+function unrefTimer(timer) {
+  if (timer && typeof timer.unref === 'function') {
+    timer.unref();
   }
 }
 

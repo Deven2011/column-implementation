@@ -52,7 +52,10 @@ function buildRecordRows(report) {
 
     record.fields.forEach((field) => {
       report.workbooks.forEach((workbook) => {
-        row[`${workbook.fileName} ${field.column}`] = field.values[workbook.fileName] || '';
+        const sourceColumn = field.sourceColumns && field.sourceColumns[workbook.fileName]
+          ? field.sourceColumns[workbook.fileName]
+          : field.column;
+        row[`${workbook.fileName} ${field.column} (${sourceColumn})`] = field.values[workbook.fileName] || '';
       });
       row[`${field.column} Result`] = field.status;
     });

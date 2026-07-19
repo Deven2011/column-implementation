@@ -20,7 +20,9 @@ function createComparisonRouter({ upload, comparisonService }) {
         uploadId: req.body.uploadId,
         sheetSelections: req.body.sheetSelections || [],
         keyColumns: req.body.keyColumns || [],
+        keyMappings: req.body.keyMappings,
         comparisonColumns: req.body.comparisonColumns || [],
+        comparisonMappings: req.body.comparisonMappings,
         options: req.body.options || {}
       });
 
